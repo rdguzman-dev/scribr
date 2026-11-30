@@ -7,9 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import httpx2
 import numpy as np
 import pytest
-from google.genai import types
+from google.genai import errors, types
 
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.spec import DatasetSpec, ExperimentSpec, SynthesisSpec
@@ -189,19 +190,24 @@ def test_bad_manifest_hash_fails_before_api(
     assert not (tmp_path / "output" / "report.json").exists()
 
 
-def test_api_failure_does_not_write_partial_report(
+def test_all_invalid_answers_are_scored_and_write_complete_reports(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
 ) -> None:
-    from scribr.llm import LLMTranscriptionError
-
     source, output = tmp_path / "source", tmp_path / "output"
     _manifest(source)
     provider.models.generate_content.return_value = (
         types.GenerateContentResponse()
     )
-    with pytest.raises(LLMTranscriptionError):
+    with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output, "--max-attempts", "1")
-    assert not (output / "report.json").exists()
+    report = json.loads((output / "report.json").read_text())
+    records = json.loads((output / "responses.json").read_text())
+    assert report["metadata"]["num_examples"] == 4
+    assert report["overall"]["F-measure_no_offset"] == 0
+    assert report["llm"]["invalid_count"] == 4
+    assert len(records["examples"]) == 4
+    assert all(entry["prediction"] is None for entry in records["examples"])
+    assert provider.models.generate_content.call_count == 4
     provider.close.assert_called_once()
 
 
@@ -220,25 +226,34 @@ def test_qwen_cli_records_provider_and_endpoint(
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
     _manifest(source, 1)
-    received = []
+    received: list[httpx2.Request] = []
 
-    class OfflineQwen:
-        api_calls = 0
-        cache_hits = 0
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        received.append(request)
+        events = [
+            {
+                "choices": [
+                    {"delta": {"content": "A4, 0, 1"}, "finish_reason": "stop"}
+                ]
+            },
+            {"choices": [], "usage": {"prompt_tokens": 123}},
+        ]
+        return httpx2.Response(
+            200,
+            text="".join(
+                "data: " + json.dumps(event) + "\n\n" for event in events
+            )
+            + "data: [DONE]\n\n",
+        )
 
-        def __init__(self, config: object, *, cache_dir: Path) -> None:
-            received.append(config)
-
-        def transcribe(
-            self, audio: np.ndarray, sample_rate: int, tempo: float
-        ) -> Melody:
-            self.api_calls += 1
-            return Melody((Note(69, 0, 1),))
-
-        def close(self) -> None:
-            pass
-
-    monkeypatch.setattr(experiment, "LLMTranscriber", OfflineQwen)
+    client = httpx2.Client(
+        base_url="https://ws-test.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/",
+        transport=httpx2.MockTransport(respond),
+    )
+    monkeypatch.setenv("QWEN_API_KEY", "offline-qwen-key")
+    monkeypatch.setattr(
+        implementation.httpx2, "Client", MagicMock(return_value=client)
+    )
     _run(
         monkeypatch,
         source,
@@ -257,7 +272,14 @@ def test_qwen_cli_records_provider_and_endpoint(
     assert report["parameters"]["qwen_base_url"].endswith(
         "/compatible-mode/v1/"
     )
-    assert received[0].provider == "qwen"
+    records = json.loads((output / "responses.json").read_text())
+    prompt = json.loads(received[0].content)["messages"][0]["content"][0][
+        "text"
+    ]
+    assert records["setup"]["prompt"] == prompt
+    assert "Timing check:" in prompt
+    assert records["examples"][0]["prompt_tokens"] == 123
+    assert records["summary"]["new_prompt_tokens"] == 123
 
 
 @pytest.mark.parametrize("limit", ["0", "-1"])
@@ -267,3 +289,158 @@ def test_nonpositive_limit_is_rejected(
     monkeypatch.setattr(sys, "argv", ["evaluate", "--max-examples", limit])
     with pytest.raises(SystemExit):
         experiment.main()
+
+
+def _response(
+    text: str, tokens: int | None = None
+) -> types.GenerateContentResponse:
+    return types.GenerateContentResponse(
+        candidates=[
+            types.Candidate(
+                finish_reason=types.FinishReason.STOP,
+                content=types.Content(parts=[types.Part(text=text)]),
+            )
+        ],
+        usage_metadata=types.GenerateContentResponseUsageMetadata(
+            prompt_token_count=tokens
+        ),
+    )
+
+
+def test_invalid_and_failed_examples_continue_without_biasing_mean(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: MagicMock,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    _manifest(source, 3)
+    provider.models.generate_content.side_effect = [
+        _response("bad first attempt", 10),
+        _response("bad second attempt", 12),
+        errors.APIError(503, {"message": "sensitive provider body"}),
+        errors.APIError(503, {"message": "sensitive provider body"}),
+        _response("A4, 0, 1", 15),
+    ]
+    with pytest.warns(UserWarning, match="Estimated notes are empty"):
+        _run(monkeypatch, source, output, "--no-cache", "--max-attempts", "2")
+    report = json.loads((output / "report.json").read_text())
+    run = json.loads((output / "responses.json").read_text())
+    assert report["metadata"]["num_examples"] == 3
+    assert report["overall"]["F-measure_no_offset"] == pytest.approx(1 / 3)
+    assert report["overall"]["F-measure"] == pytest.approx(1 / 3)
+    assert report["llm"]["invalid_count"] == 2
+    first, second, third = run["examples"]
+    assert [entry["id"] for entry in run["examples"]] == run["setup"][
+        "selected_ids"
+    ]
+    assert [a["raw_response"] for a in first["attempts"]] == [
+        "bad first attempt",
+        "bad second attempt",
+    ]
+    assert first["raw_response"] == "bad second attempt"
+    assert first["status"] == "invalid" and first["prediction"] is None
+    assert first["prompt_tokens"] == 22
+    assert second["status"] == "failed" and second["prediction"] is None
+    assert second["raw_response"] is None
+    assert second["prompt_tokens"] is None and second["token_usage_reason"]
+    assert third["status"] == "valid" and third["invalid_reason"] is None
+    assert third["prediction"] == {
+        "notes": [{"pitch": 69, "onset": 0, "offset": 1}]
+    }
+    assert run["summary"]["new_prompt_tokens"] is None
+    assert run["summary"]["token_usage_reason"]
+    assert run["summary"]["invalid_count"] == 2
+    assert len(report["parse_errors"]) == 2
+    assert (
+        "sensitive provider body"
+        not in (output / "responses.json").read_text()
+    )
+    assert provider.models.generate_content.call_count == 5
+    printed = capsys.readouterr().out
+    assert "Invalid examples: 2/3" in printed
+    for label in ("Primary", "Secondary", "Total time:", "Time per example:"):
+        assert label in printed
+
+
+def test_prompt_prints_before_first_request_and_run_records_include_cache_hits(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: MagicMock,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    manifest = _manifest(source, 3)
+    printed_before_request: list[str] = []
+
+    def respond(**kwargs: object) -> types.GenerateContentResponse:
+        before = capsys.readouterr().out
+        assert kwargs["contents"][0] in before
+        assert before.count("First selected example prompt:") == 1
+        printed_before_request.append(before)
+        assert "A4, 0, 1" not in kwargs["contents"][0]
+        return _response("A4, 0, 1", 0)
+
+    provider.models.generate_content.side_effect = respond
+    _run(monkeypatch, source, output)
+    run = json.loads((output / "responses.json").read_text())
+    assert len(printed_before_request) == 1
+    assert run["schema_version"] == 1
+    assert run["setup"]["provider"] == "gemini"
+    assert run["setup"]["model"] == "offline-model"
+    assert run["setup"]["generation_options"]["temperature"] == 0
+    assert run["setup"]["prompt_version"] == 1
+    assert run["setup"]["selected_ids"] == [
+        item.id for item in manifest.examples
+    ]
+    assert run["setup"]["dataset"]["split"] == "test"
+    for entry in run["examples"]:
+        assert entry["prompt"] == run["setup"]["prompt"]
+        assert entry["prompt_length_chars"] == len(entry["prompt"])
+        assert entry["raw_response"] == "A4, 0, 1"
+        assert entry["prompt_tokens"] == 0
+        assert entry["token_usage_reason"] is None
+        assert entry["elapsed_seconds"] >= 0
+    assert [entry["cache_hit"] for entry in run["examples"]] == [
+        False,
+        True,
+        True,
+    ]
+    assert run["summary"]["new_prompt_tokens"] == 0
+    assert run["summary"]["cache_hits"] == 2
+    first_time = run["examples"][0]["api_elapsed_seconds"]
+    for entry in run["examples"][1:]:
+        assert entry["api_elapsed_seconds"] == 0
+        assert entry["cached_api_elapsed_seconds"] == first_time
+        assert entry["attempts"] == []
+    provider.models.generate_content.side_effect = AssertionError("cache miss")
+    monkeypatch.delenv("GEMINI_API_KEY")
+    _run(monkeypatch, source, output)
+    reused = json.loads((output / "responses.json").read_text())
+    assert reused["summary"]["cache_hits"] == 3
+    assert reused["summary"]["new_prompt_tokens"] == 0
+    assert reused["summary"]["api_elapsed_seconds"] == 0
+    assert reused["summary"]["api_seconds_per_example"] is None
+    assert all(entry["prediction"] is not None for entry in reused["examples"])
+    assert provider.models.generate_content.call_count == 1
+    assert "cache reuse" in capsys.readouterr().out
+
+
+def test_valid_silence_is_not_counted_as_invalid(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: MagicMock,
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    _manifest(source, 1)
+    provider.models.generate_content.return_value = _response(
+        "pitch, onset, offset"
+    )
+    with pytest.warns(UserWarning, match="Estimated notes are empty"):
+        _run(monkeypatch, source, output)
+    run = json.loads((output / "responses.json").read_text())
+    assert run["summary"]["invalid_count"] == 0
+    assert run["examples"][0]["prediction"] == {"notes": []}
+    assert run["examples"][0]["status"] == "valid"
+    assert run["examples"][0]["prompt_tokens"] is None
+    assert run["examples"][0]["token_usage_reason"]

@@ -9,8 +9,7 @@ import httpx2
 import numpy as np
 import pytest
 
-from scribr.llm import LLMConfig, LLMTranscriber, LLMTranscriptionError
-from scribr.llm import qwen
+from scribr.llm import LLMConfig, LLMTranscriber, LLMTranscriptionError, qwen
 from scribr.representation import Melody, Note
 from scribr.transcription import Transcriber
 from scribr.wav import encode_wav
@@ -41,7 +40,9 @@ def _event(data: dict) -> str:
     return "data: " + json.dumps(data) + "\n\n"
 
 
-def _answer(text: str = "A4, 1, 3", finish: str = "stop") -> httpx2.Response:
+def _answer(
+    text: str = "A4, 1, 3", finish: str = "stop", *, prompt_tokens: object = 42
+) -> httpx2.Response:
     body = _event(
         {"choices": [{"delta": {"reasoning_content": "private reasoning"}}]}
     )
@@ -53,7 +54,7 @@ def _answer(text: str = "A4, 1, 3", finish: str = "stop") -> httpx2.Response:
             ]
         }
     )
-    body += _event({"choices": [], "usage": {"total_tokens": 100}})
+    body += _event({"choices": [], "usage": {"prompt_tokens": prompt_tokens}})
     body += "data: [DONE]\n\n"
     return httpx2.Response(
         200, text=body, headers={"content-type": "text/event-stream"}
@@ -86,6 +87,7 @@ def test_streamed_qwen_audio_and_protocol(tmp_path: Path) -> None:
     body = json.loads(request.content)
     assert body["model"] == "qwen3.8-omni-flash"
     assert body["stream"] is True
+    assert body["stream_options"] == {"include_usage": True}
     assert body["modalities"] == ["text"]
     prompt, audio = body["messages"][0]["content"]
     assert "120 BPM" in prompt["text"]
@@ -318,3 +320,56 @@ def test_provider_and_region_separate_cache_entries(tmp_path: Path) -> None:
     assert qwen_transcriber._cache_path(
         b"audio", "prompt"
     ) != another._cache_path(b"audio", "prompt")
+
+
+@pytest.mark.parametrize("tokens", [0, 42, None, -1, True, "42"])
+def test_qwen_usage_only_chunk_keeps_exact_counts_or_null(
+    tokens: object,
+) -> None:
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        return _answer(prompt_tokens=tokens)
+
+    with httpx2.Client(
+        base_url=_BASE, transport=httpx2.MockTransport(respond)
+    ) as client:
+        transcriber = LLMTranscriber(_config(), client=client)
+        transcriber.transcribe(_AUDIO, 100, 120)
+    record = transcriber.last_record
+    if tokens is None or tokens == -1 or isinstance(tokens, (bool, str)):
+        assert record.prompt_tokens is None
+        assert record.token_usage_reason
+    else:
+        assert record.prompt_tokens == tokens
+        assert record.token_usage_reason is None
+    assert record.raw_response == "A4, 1, 3"
+
+
+def test_qwen_truncated_answer_retains_text_and_tokens() -> None:
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        return _answer("A4, 1", finish="length", prompt_tokens=19)
+
+    with httpx2.Client(
+        base_url=_BASE, transport=httpx2.MockTransport(respond)
+    ) as client:
+        transcriber = LLMTranscriber(_config(max_attempts=1), client=client)
+        with pytest.raises(LLMTranscriptionError):
+            transcriber.transcribe(_AUDIO, 100, 120)
+    record = transcriber.last_record
+    assert record.raw_response == "A4, 1"
+    assert record.prompt_tokens == 19
+    assert record.prediction is None and record.status == "invalid"
+
+
+def test_qwen_partial_text_survives_malformed_stream() -> None:
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        body = _event({"choices": [{"delta": {"content": "A4, 1"}}]})
+        return httpx2.Response(200, text=body + "data: broken JSON\n\n")
+
+    with httpx2.Client(
+        base_url=_BASE, transport=httpx2.MockTransport(respond)
+    ) as client:
+        transcriber = LLMTranscriber(_config(max_attempts=1), client=client)
+        with pytest.raises(LLMTranscriptionError):
+            transcriber.transcribe(_AUDIO, 100, 120)
+    assert transcriber.last_record.raw_response == "A4, 1"
+    assert transcriber.last_record.prompt_tokens is None

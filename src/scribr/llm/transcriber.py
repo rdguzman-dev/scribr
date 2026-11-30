@@ -5,6 +5,7 @@ import json
 import math
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -17,8 +18,9 @@ from google.genai import errors, types
 from scribr.representation import Melody
 from scribr.wav import encode_wav
 
-from .table import PROMPT_VERSION, parse_response, transcription_prompt
 from .qwen import QwenAPIError, generate_note_table, timing_instructions
+from .record import RequestRecord, TranscriptionRecord
+from .table import PROMPT_VERSION, parse_response, transcription_prompt
 
 # Leave room for base64 and request metadata below the inline request limit.
 _MAX_WAV_BYTES = 10 * 1024 * 1024
@@ -143,8 +145,9 @@ class LLMTranscriber:
 
     The client reads `LLM_API_KEY`, falling back to `GEMINI_API_KEY`.
     Qwen uses `QWEN_API_KEY` with `QWEN_BASE_URL`. Silence and valid
-    cached responses need no credentials. Failures raise an error rather
-    than becoming empty predictions that would distort evaluation scores.
+    cached responses need no credentials. Failures raise an error and leave
+    diagnostics in `last_record`; the evaluation harness decides how to score
+    them.
     """
 
     def __init__(
@@ -153,6 +156,7 @@ class LLMTranscriber:
         *,
         cache_dir: str | Path | None = None,
         client: genai.Client | httpx2.Client | None = None,
+        on_prompt: Callable[[str], None] | None = None,
     ) -> None:
         """Configure transcription, optionally injecting an offline client.
 
@@ -160,6 +164,8 @@ class LLMTranscriber:
             config: Provider, timing, and request limits.
             cache_dir: Successful raw table cache; disable with `None`.
             client: Existing SDK client; ownership stays with its caller.
+            on_prompt: Optional observer called with the complete base prompt
+                before cache lookup or any request, including for silence.
         """
         self.config = config or LLMConfig()
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
@@ -168,6 +174,8 @@ class LLMTranscriber:
         self._last_request: float | None = None
         self.api_calls = 0
         self.cache_hits = 0
+        self.on_prompt = on_prompt
+        self.last_record: TranscriptionRecord | None = None
 
     def close(self) -> None:
         """Release connections owned by this transcriber."""
@@ -193,6 +201,28 @@ class LLMTranscriber:
             ValueError: If input audio, timing, or configuration is invalid.
             LLMTranscriptionError: If attempts fail or the API rejects input.
         """
+        started = time.perf_counter()
+        record = TranscriptionRecord()
+        self.last_record = record
+        try:
+            melody = self._transcribe(audio, sample_rate, tempo, record)
+        except LLMTranscriptionError as error:
+            record.invalid_reason = str(error)
+            raise
+        else:
+            record.prediction = melody
+            record.status = "valid"
+            return melody
+        finally:
+            record.elapsed_seconds = time.perf_counter() - started
+
+    def _transcribe(
+        self,
+        audio: np.ndarray,
+        sample_rate: int,
+        tempo: float,
+        record: TranscriptionRecord,
+    ) -> Melody:
         waveform = np.asarray(audio)
         if (
             isinstance(sample_rate, bool)
@@ -214,39 +244,53 @@ class LLMTranscriber:
             raise ValueError(
                 "audio exceeds the provider's inline WAV limit; use shorter clips"
             )
-        if not np.any(waveform):
+        silent = not np.any(waveform)
+        time_origin = 0.0
+        if self.config.trim_leading_silence:
+            active = np.abs(waveform) > self.config.silence_threshold
+            if not np.any(active):
+                silent = True
+            else:
+                first_sample = int(np.argmax(active))
+                time_origin = first_sample / sample_rate * tempo / 60
+                waveform = waveform[first_sample:]
+                wav = encode_wav(waveform, sample_rate)
+        duration = waveform.size / sample_rate * tempo / 60
+        prompt = transcription_prompt(tempo, duration)
+        if self.config.provider == "qwen":
+            prompt += timing_instructions(tempo, duration)
+        record.prompt = prompt
+        if self.on_prompt is not None:
+            self.on_prompt(prompt)
+        if silent:
+            record.source = "silence"
+            record.token_usage_reason = "Silent audio required no API request."
             return Melody()
         if not self.config.model:
             raise ValueError(
                 "set LLM_MODEL or SCRIBR_LLM_MODEL to an audio-capable "
                 "model ID"
             )
-
-        time_origin = 0.0
-        if self.config.trim_leading_silence:
-            active = np.abs(waveform) > self.config.silence_threshold
-            if not np.any(active):
-                return Melody()
-            first_sample = int(np.argmax(active))
-            time_origin = first_sample / sample_rate * tempo / 60
-            waveform = waveform[first_sample:]
-            wav = encode_wav(waveform, sample_rate)
-        duration = waveform.size / sample_rate * tempo / 60
-        prompt = transcription_prompt(tempo, duration)
-        if self.config.provider == "qwen":
-            prompt += timing_instructions(tempo, duration)
         cache_path = self._cache_path(wav, prompt)
         cached = self._read_cache(cache_path, duration, time_origin)
         if cached is not None:
             self.cache_hits += 1
-            return cached
+            melody, text = cached
+            record.cache_hit = True
+            record.source = "cache"
+            record.raw_response = text
+            self._read_cache_usage(cache_path, text, record)
+            return melody
 
         client = self._get_client()
         provider_name = "Qwen" if self.config.provider == "qwen" else "Gemini"
         repair = ""
         for attempt in range(self.config.max_attempts):
+            self._wait_for_rate_limit()
+            request = RequestRecord(prompt + repair)
+            record.attempts.append(request)
+            started = time.perf_counter()
             try:
-                self._wait_for_rate_limit()
                 self.api_calls += 1
                 if self.config.provider == "qwen":
                     text = generate_note_table(
@@ -256,6 +300,7 @@ class LLMTranscriber:
                         wav,
                         max_output_tokens=self.config.max_output_tokens,
                         timeout_seconds=self.config.timeout_seconds,
+                        record=request,
                     )
                 else:
                     response = client.models.generate_content(
@@ -272,6 +317,25 @@ class LLMTranscriber:
                             response_mime_type="text/plain",
                         ),
                     )
+                    content = (
+                        response.candidates[0].content
+                        if response.candidates
+                        else None
+                    )
+                    # Preserve answer text before checking completion or format.
+                    request.raw_response = (
+                        "".join(
+                            part.text or ""
+                            for part in (content.parts or [])
+                            if not part.thought
+                        )
+                        if content is not None
+                        else ""
+                    )
+                    usage = response.usage_metadata
+                    request.capture_usage(
+                        usage.prompt_token_count if usage is not None else None
+                    )
                     text = self._response_text(response)
                 melody = parse_response(
                     text,
@@ -281,6 +345,9 @@ class LLMTranscriber:
                 )
             except (errors.APIError, QwenAPIError) as error:
                 # Provider payloads can contain request data; omit them.
+                request.invalid_reason = (
+                    f"{provider_name} request failed (HTTP {error.code})"
+                )
                 if error.code not in _RETRYABLE_CODES:
                     raise LLMTranscriptionError(
                         f"{provider_name} rejected the request (HTTP {error.code}); "
@@ -291,7 +358,10 @@ class LLMTranscriber:
                 failure = (
                     f"{provider_name} request timed out or lost its connection"
                 )
-            except ValueError:
+                request.invalid_reason = failure
+            except ValueError as error:
+                request.status = "invalid"
+                request.invalid_reason = str(error)
                 failure = (
                     f"{provider_name} returned an invalid or incomplete "
                     "note table"
@@ -302,7 +372,15 @@ class LLMTranscriber:
                     "table following every rule above."
                 )
             else:
-                self._write_cache(cache_path, text)
+                request.status = "valid"
+                request.raw_response = text
+            finally:
+                request.elapsed_seconds = time.perf_counter() - started
+                record.status = request.status
+                record.collect_attempts()
+
+            if request.status == "valid":
+                self._write_cache(cache_path, text, record)
                 return melody
 
             if attempt + 1 < self.config.max_attempts:
@@ -311,8 +389,7 @@ class LLMTranscriber:
                 )
 
         raise LLMTranscriptionError(
-            f"{failure} after {self.config.max_attempts} attempt(s); "
-            "no prediction was scored"
+            f"{failure} after {self.config.max_attempts} attempt(s)"
         )
 
     def _get_client(self) -> genai.Client | httpx2.Client:
@@ -403,24 +480,75 @@ class LLMTranscriber:
 
     def _read_cache(
         self, path: Path | None, duration: float, time_origin: float = 0.0
-    ) -> Melody | None:
+    ) -> tuple[Melody, str] | None:
         if path is None or not path.is_file():
             return None
         try:
-            return parse_response(
-                path.read_text(encoding="utf-8"),
+            text = path.read_text(encoding="utf-8")
+            melody = parse_response(
+                text,
                 duration,
                 quantize=self.config.quantize,
                 time_origin_beats=time_origin,
             )
+            return melody, text
         except (UnicodeError, ValueError):
             # Interrupted or edited cache entries must not become silence.
             return None
 
     @staticmethod
-    def _write_cache(path: Path | None, text: str) -> None:
+    def _read_cache_usage(
+        path: Path, text: str, record: TranscriptionRecord
+    ) -> None:
+        record.token_usage_reason = (
+            "Cache hit: original provider usage is unavailable."
+        )
+        try:
+            metadata = json.loads(path.with_suffix(".json").read_text())
+            if (
+                not isinstance(metadata, dict)
+                or metadata.get("text_sha256")
+                != hashlib.sha256(text.encode()).hexdigest()
+            ):
+                return
+            count = metadata.get("prompt_tokens")
+            if (
+                isinstance(count, int)
+                and not isinstance(count, bool)
+                and count >= 0
+            ):
+                record.prompt_tokens = count
+                record.token_usage_reason = None
+            elif isinstance(metadata.get("token_usage_reason"), str):
+                record.token_usage_reason = metadata["token_usage_reason"]
+            elapsed = metadata.get("api_elapsed_seconds")
+            if (
+                isinstance(elapsed, (int, float))
+                and not isinstance(elapsed, bool)
+                and math.isfinite(elapsed)
+                and elapsed >= 0
+            ):
+                record.cached_api_elapsed_seconds = elapsed
+        except (OSError, ValueError):
+            # Legacy text caches stay useful without making another paid call.
+            pass
+
+    @staticmethod
+    def _write_cache(
+        path: Path | None, text: str, record: TranscriptionRecord
+    ) -> None:
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_suffix(".tmp")
             temporary.write_text(text, encoding="utf-8")
             temporary.replace(path)
+            metadata = {
+                "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "prompt_tokens": record.prompt_tokens,
+                "token_usage_reason": record.token_usage_reason,
+                "api_elapsed_seconds": record.api_elapsed_seconds,
+            }
+            sidecar = path.with_suffix(".json")
+            temporary = sidecar.with_suffix(".json.tmp")
+            temporary.write_text(json.dumps(metadata), encoding="utf-8")
+            temporary.replace(sidecar)

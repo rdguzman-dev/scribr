@@ -6,6 +6,8 @@ import time
 
 import httpx2
 
+from .record import RequestRecord
+
 
 class QwenAPIError(RuntimeError):
     """Provider failure carrying only an HTTP code, not request data."""
@@ -37,6 +39,7 @@ def generate_note_table(
     *,
     max_output_tokens: int,
     timeout_seconds: float,
+    record: RequestRecord | None = None,
 ) -> str:
     """Send inline WAV audio and collect only the final answer's text.
 
@@ -51,6 +54,7 @@ def generate_note_table(
         wav: Complete mono PCM16 WAV file as bytes.
         max_output_tokens: Combined output budget for the request.
         timeout_seconds: Streaming deadline, also used as the read timeout.
+        record: Optional attempt diagnostics, populated even on failure.
 
     Returns:
         Completed response text for the shared note-table parser.
@@ -80,46 +84,55 @@ def generate_note_table(
         ],
         "modalities": ["text"],
         "stream": True,
+        "stream_options": {"include_usage": True},
         "max_tokens": max_output_tokens,
     }
     started = time.monotonic()
     pieces: list[str] = []
     finish_reason = None
+    diagnostics = record if record is not None else RequestRecord(prompt)
     with client.stream("POST", "chat/completions", json=body) as response:
         if not 200 <= response.status_code < 300:
             raise QwenAPIError(response.status_code)
 
-        for line in response.iter_lines():
-            if time.monotonic() - started > timeout_seconds:
-                raise TimeoutError("Qwen stream exceeded its deadline")
-            if not line.startswith("data:"):
-                continue
-            payload = line.removeprefix("data:").strip()
-            if payload == "[DONE]":
-                break
-            event = json.loads(payload)
-            if not isinstance(event, dict):
-                raise ValueError("invalid Qwen stream event")
-            if event.get("error"):
-                raise QwenAPIError(502)
-            choices = event.get("choices", [])
-            if not isinstance(choices, list) or len(choices) > 1:
-                raise ValueError("expected one Qwen candidate")
-            if not choices:
-                continue
-            choice = choices[0]
-            if not isinstance(choice, dict):
-                raise ValueError("invalid Qwen candidate")
-            delta = choice.get("delta") or {}
-            if not isinstance(delta, dict) or delta.get("refusal"):
-                raise ValueError("invalid or refused Qwen answer")
-            text = delta.get("content")
-            if text is not None:
-                if not isinstance(text, str):
-                    raise ValueError("Qwen answer must contain text")
-                pieces.append(text)
-            if choice.get("finish_reason") is not None:
-                finish_reason = choice["finish_reason"]
+        try:
+            for line in response.iter_lines():
+                if time.monotonic() - started > timeout_seconds:
+                    raise TimeoutError("Qwen stream exceeded its deadline")
+                if not line.startswith("data:"):
+                    continue
+                payload = line.removeprefix("data:").strip()
+                if payload == "[DONE]":
+                    break
+                event = json.loads(payload)
+                if not isinstance(event, dict):
+                    raise ValueError("invalid Qwen stream event")
+                if event.get("error"):
+                    raise QwenAPIError(502)
+                usage = event.get("usage")
+                if isinstance(usage, dict):
+                    diagnostics.capture_usage(usage.get("prompt_tokens"))
+                choices = event.get("choices", [])
+                if not isinstance(choices, list) or len(choices) > 1:
+                    raise ValueError("expected one Qwen candidate")
+                if not choices:
+                    continue
+                choice = choices[0]
+                if not isinstance(choice, dict):
+                    raise ValueError("invalid Qwen candidate")
+                delta = choice.get("delta") or {}
+                if not isinstance(delta, dict) or delta.get("refusal"):
+                    raise ValueError("invalid or refused Qwen answer")
+                text = delta.get("content")
+                if text is not None:
+                    if not isinstance(text, str):
+                        raise ValueError("Qwen answer must contain text")
+                    pieces.append(text)
+                if choice.get("finish_reason") is not None:
+                    finish_reason = choice["finish_reason"]
+        finally:
+            # A truncated or malformed stream can still contain useful evidence.
+            diagnostics.raw_response = "".join(pieces)
 
     text = "".join(pieces)
     if finish_reason != "stop" or not text.strip():

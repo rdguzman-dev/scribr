@@ -11,10 +11,12 @@ from experiments.common.materialize import Manifest, materialize
 from experiments.common.predictions import TextPredictions
 from experiments.common.report import write_report
 from experiments.common.spec import ExperimentSpec
-from experiments.common.transcription import load_recordings, score_recordings
+from experiments.common.transcription import load_recordings
 from scribr.llm import LLMConfig, LLMTranscriber
 from scribr.llm.table import PROMPT_VERSION
 from scribr.representation import melody_to_text
+
+from .records import RunRecords, score_run
 
 _DIR = Path(__file__).resolve().parent
 
@@ -102,13 +104,35 @@ def main() -> None:
         if args.no_cache
         else (args.cache_dir or args.artifacts_dir / "responses")
     )
-    transcriber = LLMTranscriber(config, cache_dir=cache_dir)
+    records = RunRecords(
+        args.artifacts_dir / "responses.json",
+        {
+            "provider": config.provider,
+            "model": config.model,
+            "generation_options": {
+                "max_output_tokens": config.max_output_tokens,
+                "temperature": 0 if config.provider == "gemini" else None,
+                "response_mime_type": "text/plain"
+                if config.provider == "gemini"
+                else None,
+                "stream": config.provider == "qwen",
+            },
+            "parameters": asdict(config),
+            "prompt_version": PROMPT_VERSION,
+            "prediction_time_unit": "quarter_note_beats",
+            "selected_ids": [item.id for item in manifest.examples],
+            "dataset": asdict(manifest.config.dataset),
+        },
+    )
+    transcriber = LLMTranscriber(
+        config, cache_dir=cache_dir, on_prompt=records.on_prompt
+    )
     try:
-        evaluation, estimates = score_recordings(
+        evaluation, estimates, invalid = score_run(
             load_recordings(manifest, source_dir),
             transcriber,
             manifest.config.synthesis.tempo,
-            verbose=True,
+            records,
         )
     finally:
         transcriber.close()
@@ -122,7 +146,7 @@ def main() -> None:
     json_path, markdown_path = write_report(
         manifest,
         evaluation,
-        TextPredictions(melodies=estimates, missing=(), errors={}),
+        TextPredictions(melodies=estimates, missing=(), errors=invalid),
         args.artifacts_dir,
         soundfont_path=args.soundfont,
         extra={
@@ -136,6 +160,8 @@ def main() -> None:
                 "api_calls": transcriber.api_calls,
                 "cache_hits": transcriber.cache_hits,
                 "cache_enabled": cache_dir is not None,
+                "responses_file": records.path.name,
+                **records.data["summary"],
             },
         },
         package_versions={
@@ -147,6 +173,19 @@ def main() -> None:
     primary = evaluation.metrics["F-measure_no_offset"]
     print(f"Primary F-measure_no_offset: {primary:.4f}")
     print(f"Secondary F-measure: {evaluation.metrics['F-measure']:.4f}")
+    summary = records.data["summary"]
+    print(f"Invalid examples: {summary['invalid_count']}/{len(estimates)}")
+    print(f"Total time: {summary['total_elapsed_seconds']:.3f} s")
+    print(f"Time per example: {summary['seconds_per_example']:.3f} s")
+    print(
+        f"API request time: {summary['api_elapsed_seconds']:.3f} s "
+        "(includes network; excludes cache reuse and retry waits)"
+    )
+    print(
+        f"Cache hits: {summary['cache_hits']}; "
+        f"local reuse time: {summary['cache_elapsed_seconds']:.3f} s"
+    )
+    print(f"Wrote {records.path}")
     print(f"Wrote {json_path}")
     print(f"Wrote {markdown_path}")
 

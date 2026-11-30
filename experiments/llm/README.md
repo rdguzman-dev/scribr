@@ -162,15 +162,27 @@ Cache keys cover encoded audio, tempo/duration prompt, model, prompt version,
 and generation settings. Quantization is local, so both timing modes reuse
 the same raw table without another request. Invalid cache entries are ignored.
 Valid cache hits work without an API key, but still require the same model ID.
-Successful clips are cached immediately, so they survive a later clip failing.
+Successful clips are cached immediately. New cache entries also have a small
+JSON sidecar with the original provider-reported usage and request duration.
+Existing text-only entries remain valid: missing or corrupt usage metadata
+never causes a new request or an invented token count.
 Caching does not coordinate simultaneous processes or prevent charges for
 failed requests. Four uncached, non-silent clips with three attempts allow
 at most twelve API requests in one sequential run.
 
-Errors stop evaluation; they are not scored as silence or omitted from a mean.
-Reports are written only after every selected example succeeds. A failed run
-can leave reports from an earlier run in the artifacts directory; only a
-successful run's printed report paths identify new results.
+After its retry budget is exhausted, an invalid answer or failed API request
+is recorded as invalid and scored as an empty prediction. Evaluation continues
+through every selected example, so failures stay in the aggregate denominator.
+The invalid count is printed separately; a valid header-only silence response
+is not invalid. Bad input hashes, missing files, invalid configuration, and
+local programming errors still stop the run. API credentials and provider error
+payloads are never saved. The library's `transcribe()` still raises
+`LLMTranscriptionError`; this scoring policy belongs to the LLM experiment.
+
+The full prompt for the first selected example is printed before cache lookup
+or the first request, including Qwen timing instructions. Each attempt's exact
+prompt, including any format-repair suffix, is saved. No reference note table
+or evaluated example's notes enter a prompt.
 
 Outputs are `predictions/*.txt`, `report.json`, and `report.md`, using common
 `mir_eval` scoring and report utilities:
@@ -183,10 +195,50 @@ counts, model, quantization, prompt version, generation settings, package
 versions, and per-instrument/per-example metrics. A four-example pilot is
 not a complete evaluation of the split. Compare approaches on identical IDs.
 
+### Run records
+
+Each run also writes `responses.json`, independently of the response cache.
+Use a separate `--artifacts-dir` for each experiment you want to retain; a
+rerun in the same directory replaces that run's records and reports. Records
+are saved after each completed example, including invalid answers and cache
+hits. The format is owned by `experiments/llm/records.py`:
+
+- `schema_version`: currently `1`.
+- `setup`: provider, model, generation options, parameters, prompt version,
+  the exact first-example prompt and its character length, selected IDs,
+  dataset selection configuration, and prediction timing units. A `null`
+  generation option means it was left to the provider default.
+- `examples`: one entry per selected example, in manifest order, with `id`,
+  instrument, complete prompt, prompt length, `raw_response`, parsed
+  `prediction` (`{"notes": [...]}` in quarter-note beats) or `null`, `status`
+  (`valid`, `invalid`, or `failed`), `invalid_reason`, `elapsed_seconds`,
+  `cache_hit`, `source`, prompt tokens, and token-usage reason.
+- `attempts` within each example: every request, including rejected,
+  truncated, or partially received answer text, its exact prompt, status,
+  invalid reason, provider prompt tokens, and request elapsed seconds.
+- `summary`: invalid count, completed count, total and per-example wall time,
+  API request time, local cache reuse time, cache hits, and new prompt tokens.
+
+Gemini usage comes from `usage_metadata.prompt_token_count`; Qwen requests
+`stream_options.include_usage` and reads `usage.prompt_tokens`, including the
+final usage-only stream event. These counts include the provider's audio
+input accounting. If usage is absent, tokens are `null` with a reason, never
+estimated. Example usage sums retries only when every attempt reported usage;
+otherwise the individual known counts remain available in `attempts`.
+
+For cache hits, `attempts` is empty and `api_elapsed_seconds` is zero. Any
+saved prompt token count and `cached_api_elapsed_seconds` describe the original
+request, not new usage. A legacy cache hit has `null` usage with a reason.
+The summary's `new_prompt_tokens` excludes cached usage. `elapsed_seconds`
+is local wall time, including waits or reuse; API request time includes network
+time but excludes cache access, rate-limit waits, and retry backoff. Console
+output labels cache reuse and prints primary and secondary F1, invalid count,
+total time, and time per example.
+
 ## Offline tests
 
 ```bash
-uv run pytest tests/test_llm_transcriber.py tests/test_llm_experiment.py tests/test_wav_writer.py
+uv run pytest tests/test_llm_transcriber.py tests/test_qwen_transcriber.py tests/test_llm_experiment.py tests/test_wav_writer.py
 uv run pytest
 ```
 
