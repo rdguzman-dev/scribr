@@ -342,7 +342,10 @@ The algorithmic approach is implemented by `AlgorithmicTranscriber`; see
 and a direct comparison with the human baseline. `LLMTranscriber` uses
 Gemini or Qwen audio input and the shared CSV-like note-table format; see
 [`experiments/llm`](experiments/llm/README.md) for credentials, caching,
-evaluation limits, and offline tests. Each approach implements `Transcriber`
+evaluation limits, and offline tests. LLM prompt development uses immutable
+versions on the validation split, preserves each run, and compares saved
+outputs offline; see [`experiments/llm/PROMPTS.md`](experiments/llm/PROMPTS.md).
+Each approach implements `Transcriber`
 and returns the canonical `Melody`:
 
 ```python

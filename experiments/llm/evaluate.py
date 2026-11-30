@@ -2,8 +2,12 @@
 
 import argparse
 import importlib.metadata
+import re
 from dataclasses import asdict, replace
+from datetime import UTC, datetime
+from os.path import relpath
 from pathlib import Path
+from uuid import uuid4
 
 import numpy as np
 
@@ -13,7 +17,7 @@ from experiments.common.report import write_report
 from experiments.common.spec import ExperimentSpec
 from experiments.common.transcription import load_recordings
 from scribr.llm import LLMConfig, LLMTranscriber
-from scribr.llm.table import PROMPT_VERSION
+from scribr.llm.prompts import DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
 from scribr.representation import melody_to_text
 
 from .records import RunRecords, score_run
@@ -28,6 +32,23 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _run_directory(root: Path, version: str, name: str | None) -> Path:
+    if name is None:
+        name = (
+            datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+            + "-"
+            + uuid4().hex[:8]
+        )
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
+        raise ValueError(
+            "run name must be a simple name without path separators"
+        )
+    directory = root / "runs" / version / name
+    # Keep earlier evidence immutable, even when the model or prompt is unchanged.
+    directory.mkdir(parents=True, exist_ok=False)
+    return directory
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
@@ -37,9 +58,17 @@ def main() -> None:
     )
     parser.add_argument("--soundfont", type=Path)
     parser.add_argument(
-        "--artifacts-dir", type=Path, default=_DIR / "artifacts"
+        "--artifacts-dir", type=Path, default=_DIR / "artifacts" / "validation"
     )
     parser.add_argument("--max-examples", type=_positive_int, default=4)
+    parser.add_argument(
+        "--prompt-version",
+        choices=tuple(PROMPT_VERSIONS),
+        default=DEFAULT_PROMPT_VERSION,
+    )
+    parser.add_argument(
+        "--run-name", help="optional unique label within this prompt version"
+    )
     parser.add_argument(
         "--model", help="override LLM_MODEL or SCRIBR_LLM_MODEL"
     )
@@ -67,6 +96,7 @@ def main() -> None:
         max_attempts=args.max_attempts,
         timeout_seconds=args.timeout_seconds,
         min_interval_seconds=args.min_interval_seconds,
+        prompt_version=args.prompt_version,
     )
     if not config.model:
         parser.error("set LLM_MODEL or SCRIBR_LLM_MODEL, or pass --model")
@@ -75,7 +105,9 @@ def main() -> None:
         source_manifest = Manifest.load(args.manifest)
         source_dir = args.manifest.parent
     else:
-        spec = ExperimentSpec.load(args.config or _DIR / "config.json")
+        spec = ExperimentSpec.load(
+            args.config or _DIR / "validation_config.json"
+        )
         # Apply the spending cap before synthesis, even for full-split configs.
         size = spec.dataset.sample_size
         spec = replace(
@@ -99,26 +131,32 @@ def main() -> None:
     )
     if not manifest.examples:
         parser.error("manifest must contain at least one example")
+    try:
+        run_dir = _run_directory(
+            args.artifacts_dir, config.prompt_version, args.run_name
+        )
+    except (ValueError, FileExistsError) as error:
+        parser.error(str(error))
     cache_dir = (
         None
         if args.no_cache
         else (args.cache_dir or args.artifacts_dir / "responses")
     )
     records = RunRecords(
-        args.artifacts_dir / "responses.json",
+        run_dir / "responses.json",
         {
             "provider": config.provider,
             "model": config.model,
             "generation_options": {
                 "max_output_tokens": config.max_output_tokens,
-                "temperature": 0 if config.provider == "gemini" else None,
+                "temperature": 0,
                 "response_mime_type": "text/plain"
                 if config.provider == "gemini"
                 else None,
                 "stream": config.provider == "qwen",
             },
             "parameters": asdict(config),
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": config.prompt_version,
             "prediction_time_unit": "quarter_note_beats",
             "selected_ids": [item.id for item in manifest.examples],
             "dataset": asdict(manifest.config.dataset),
@@ -137,7 +175,7 @@ def main() -> None:
     finally:
         transcriber.close()
 
-    predictions_dir = args.artifacts_dir / "predictions"
+    predictions_dir = run_dir / "predictions"
     predictions_dir.mkdir(parents=True, exist_ok=True)
     for example_id, melody in estimates.items():
         (predictions_dir / f"{example_id}.txt").write_text(
@@ -147,14 +185,20 @@ def main() -> None:
         manifest,
         evaluation,
         TextPredictions(melodies=estimates, missing=(), errors=invalid),
-        args.artifacts_dir,
+        run_dir,
         soundfont_path=args.soundfont,
         extra={
             "parameters": asdict(config),
-            "source": {"manifest": source_manifest.to_dict()},
+            "source": {
+                "manifest": source_manifest.to_dict(),
+                "artifacts_dir": relpath(
+                    source_dir.resolve(), run_dir.resolve()
+                ),
+            },
+            "setup": records.data["setup"],
             "llm": {
                 "provider": config.provider,
-                "prompt_version": PROMPT_VERSION,
+                "prompt_version": config.prompt_version,
                 "max_examples": args.max_examples,
                 "selected_ids": [item.id for item in manifest.examples],
                 "api_calls": transcriber.api_calls,

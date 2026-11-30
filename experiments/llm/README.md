@@ -39,7 +39,7 @@ on the same host. Credentials or query parameters in the URL are rejected.
 ```bash
 uv run --env-file .env python -m experiments.llm.evaluate \
   --provider qwen --model qwen3.8-omni-flash \
-  --manifest experiments/llm/artifacts/manifest.json \
+  --config experiments/llm/validation_config.json \
   --max-examples 4 --max-attempts 1 \
   --trim-leading-silence \
   --artifacts-dir experiments/llm/artifacts/qwen-pilot
@@ -56,9 +56,13 @@ limit to leave room for base64 under the provider's 10 MB encoded-data limit.
 Its cache includes provider, regional endpoint, model, and request settings,
 so a Gemini result is never reused for Qwen.
 
-The Qwen prompt adds the file duration in seconds and explicit examples of
-seconds-to-beats conversion. This helps avoid reporting seconds in a beat
-column. It supplies no reference pitches or event times.
+`scribr.llm.prompts` owns the full versioned text, including Qwen's file
+duration and seconds-to-beats examples. There is no provider-specific prompt
+suffix in the transcriber. `v0` preserves each provider's previous prompt
+byte for byte. All versions request quarter-note beats and supply no evaluated
+reference pitches or event times. Both providers now explicitly request
+temperature `0`; the older Qwen pilot omitted temperature and is not a
+controlled baseline for the new experiments.
 
 `--trim-leading-silence` is optional and off by default. It crops leading
 samples below a small amplitude floor, records their duration, and adds it back to
@@ -117,10 +121,11 @@ inaccurate transcription. Actual quality requires a live evaluation.
 
 ## Evaluation
 
-The default config selects four test examples, one per instrument in manifest
-order. It uses the same synthesis settings as the algorithmic baseline.
-For prompt development, use a separate config with the `validation` split;
-keep the test split for the final comparison.
+The default `validation_config.json` selects four validation examples with
+seed `42` and reservoir sampling across the whole split, assigning one per
+instrument. It uses the same synthesis settings as the algorithmic baseline.
+The existing `config.json` selects test examples and must be passed explicitly
+for the final comparison, after prompt development is finished.
 
 With the dataset, FluidSynth, and `SCRIBR_SOUNDFONT` configured:
 
@@ -143,6 +148,11 @@ files. Both modes default to at most **4 examples**, even if the source config
 or manifest is larger. `--max-examples 40` explicitly raises that cap.
 For a config, the cap is applied before synthesis; changing materialization
 settings requires a fresh `--artifacts-dir` to preserve manifest provenance.
+Saved WAVs and references remain at that input root. Every invocation writes
+its results to a new `runs/<prompt-version>/<run-name>/` subdirectory there.
+The default run name is a UTC timestamp plus a random suffix. `--run-name`
+sets a label; reusing a label within a version is rejected before any request,
+so earlier reports and raw responses cannot be overwritten.
 
 Useful controls:
 
@@ -155,7 +165,8 @@ uv run python -m experiments.llm.evaluate --no-cache
 ```
 
 By default, successful raw tables are cached under
-`experiments/llm/artifacts/responses/`. `--cache-dir` changes this location;
+`<artifacts-dir>/responses/` (by default under
+`experiments/llm/artifacts/validation/`). `--cache-dir` changes this location;
 `--no-cache` disables reuse and writing. For a custom location outside the
 ignored artifacts tree, use the ignored `.scribr-llm-cache/` directory.
 Cache keys cover encoded audio, tempo/duration prompt, model, prompt version,
@@ -184,7 +195,7 @@ or the first request, including Qwen timing instructions. Each attempt's exact
 prompt, including any format-repair suffix, is saved. No reference note table
 or evaluated example's notes enter a prompt.
 
-Outputs are `predictions/*.txt`, `report.json`, and `report.md`, using common
+Run outputs are `predictions/*.txt`, `report.json`, and `report.md`, using common
 `mir_eval` scoring and report utilities:
 
 - Primary: **`F-measure_no_offset`**, combined pitch-and-onset F1.
@@ -198,8 +209,7 @@ not a complete evaluation of the split. Compare approaches on identical IDs.
 ### Run records
 
 Each run also writes `responses.json`, independently of the response cache.
-Use a separate `--artifacts-dir` for each experiment you want to retain; a
-rerun in the same directory replaces that run's records and reports. Records
+Each run has its own directory, even when `--artifacts-dir` is reused. Records
 are saved after each completed example, including invalid answers and cache
 hits. The format is owned by `experiments/llm/records.py`:
 
@@ -234,6 +244,85 @@ is local wall time, including waits or reuse; API request time includes network
 time but excludes cache access, rate-limit waits, and retry backoff. Console
 output labels cache reuse and prints primary and secondary F1, invalid count,
 total time, and time per example.
+
+## Prompt experiments
+
+`--prompt-version` selects an immutable entry from `scribr.llm.prompts`:
+
+- `v0`: unchanged baseline prompt.
+- `v1-control`: reword only the table request, preserving its meaning.
+- `v2-attacks`: emphasize separate audible attacks, including repeated pitches.
+- `v3-timing`: add a per-timestamp seconds-to-beats check.
+
+Each variant changes one instruction relative to `v0`, rather than building
+on the previous variant. Change/hypothesis comments sit above the registry
+entries. After a version has been scored, retain it unchanged and create a new
+ID for the next idea. Frozen entries and exact-text regression tests protect
+the scored versions. Cache keys include the rendered text, version ID, model,
+audio, and generation settings; versions never share cached answers. Legacy
+integer-version caches are not treated as responses for the new version IDs.
+
+Keep the model, temperature, quantization, preprocessing, retry budget, and
+selected WAVs fixed. Use validation data for all prompt decisions. The control
+measures observed wording sensitivity, not a statistical confidence interval;
+even temperature `0` does not guarantee a provider returns identical answers.
+Do not select versions using test scores or supply evaluated reference notes.
+Any future few-shot examples must come from outside the evaluation subset.
+To repeat a study for output variability, use a fresh run name and `--no-cache`
+for every version. A replay of successful cached answers is not an independent
+model sample.
+
+For a four-example study (at most 16 requests with one attempt per example):
+
+```bash
+for version in v0 v1-control v2-attacks v3-timing; do
+  uv run --env-file .env python -m experiments.llm.evaluate \
+    --provider qwen --model qwen3.8-omni-flash \
+    --prompt-version "$version" --run-name my-validation-01 \
+    --config experiments/llm/validation_config.json \
+    --artifacts-dir experiments/llm/artifacts/prompt-validation \
+    --max-examples 4 --max-attempts 1 --trim-leading-silence \
+    --min-interval-seconds 15 --timeout-seconds 90
+done
+```
+
+Compare any variant against the baseline without an API key or new requests:
+
+```bash
+uv run python -m experiments.llm.compare \
+  experiments/llm/artifacts/prompt-validation/runs/v0/my-validation-01 \
+  experiments/llm/artifacts/prompt-validation/runs/v2-attacks/my-validation-01 \
+  --output-dir experiments/llm/artifacts/prompt-validation/comparisons/v2-attacks
+```
+
+The comparison consumes #62's `responses.json` and the saved report. It rejects
+different models, providers, generation options, preprocessing, selected IDs,
+dataset selection, WAV/reference hashes, tempos, or scoring tolerances. It
+verifies the saved references before using them locally; they never enter a
+provider request. Keep the input root alongside the runs when moving a study,
+because report input paths are relative to each run directory.
+
+Output includes metric deltas, fixed/broken IDs (increased/decreased per-example
+pitch-and-onset F1, not necessarily perfect transcriptions), invalid output
+and request-failure counts, elapsed time, prompt length, and pitch confusion
+matrices. Matrix matches are one-to-one by onset only at the run's tolerance,
+so wrong pitches appear off the diagonal instead of being filtered out.
+Unmatched reference and predicted notes are reported separately. Cache reuse
+is explicitly flagged so local reuse time is not interpreted as model speed.
+An optional output directory saves both JSON and Markdown comparison reports.
+
+Record every change, hypothesis, validation result, and keep/drop decision in
+[`PROMPTS.md`](PROMPTS.md), including the losing versions. A four-example pilot
+is a development check; confirm candidates on a larger validation sample before
+the final held-out test comparison. The exact first prompt and ID also appear
+in `report.json` under `setup`; per-example and repair prompts stay in the
+shared run records.
+
+For a larger validation study, increase `dataset.sample_size` in a separate
+config and raise `--max-examples` as well. Use a new input artifacts root;
+the existing four-example manifest must not be overwritten or silently
+substituted. For the final test comparison, explicitly pass `--config
+experiments/llm/config.json` and a separate `--artifacts-dir` for test inputs.
 
 ## Offline tests
 
