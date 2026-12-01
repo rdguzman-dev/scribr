@@ -11,7 +11,6 @@ import math
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +30,6 @@ from experiments.common.tracking import (
 )
 from scribr.deep_learning.common import (
     FeatureExtractor,
-    SynthesizedMelodyDataset,
     class_weights,
     token_group_masks,
 )
@@ -39,6 +37,7 @@ from scribr.representation import MelodyExample
 from scribr.synthesis import Instrument, Synthesizer
 
 from .data import (
+    RoundRobinMelodyDataset,
     default_synthesizer_factory,
     load_examples,
     subset_fingerprint,
@@ -110,8 +109,8 @@ def train(
             checkouts.
         device: Device override; defaults to `config.optimization.device`.
         synthesizer_factory: Per-instrument synthesizer factory, for
-            tests and other dependency injection. The training
-            instrument is used for train and validation audio.
+            tests and other dependency injection. Training and
+            validation audio uses `config.training_instruments`.
 
     Returns:
         The run name, artifact paths, best metric, and epoch history.
@@ -142,7 +141,7 @@ def train(
         train_examples,
         factory,
         features,
-        config.instrument,
+        config.training_instruments,
         config,
         shuffle=True,
         num_workers=config.dataset.num_workers,
@@ -151,7 +150,7 @@ def train(
         validation_examples,
         factory,
         features,
-        config.instrument,
+        config.training_instruments,
         config,
         shuffle=False,
         num_workers=config.validation.num_workers,
@@ -190,7 +189,9 @@ def train(
     )
     tags = {
         "device": str(resolved_device),
-        "instrument": config.instrument.value,
+        "training_instruments": ",".join(
+            instrument.value for instrument in config.training_instruments
+        ),
         "metric": metric_label,
         "dataset.subset_sha256": subset_fingerprint(train_examples),
         **git_metadata(),
@@ -522,16 +523,17 @@ def _make_loader(
     examples: Sequence[MelodyExample],
     factory: Callable[[Instrument], Synthesizer],
     features: FeatureExtractor,
-    instrument: Instrument,
+    instruments: Sequence[Instrument],
     config: TrainingConfig,
     *,
     shuffle: bool,
     num_workers: int,
 ) -> DataLoader:
-    dataset = SynthesizedMelodyDataset(
+    dataset = RoundRobinMelodyDataset(
         examples,
-        partial(factory, instrument),
+        factory,
         features,
+        instruments,
     )
     generator = torch.Generator()
     generator.manual_seed(config.optimization.seed)

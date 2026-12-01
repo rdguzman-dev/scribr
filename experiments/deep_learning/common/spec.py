@@ -200,16 +200,17 @@ class TrainingConfig:
 
     Attributes:
         name: Experiment name, used for the run and report titles.
-        instrument: Instrument used to synthesize training audio.
+        training_instruments: Instruments assigned round-robin to the
+            training and validation examples.
         evaluation_instruments: Instruments scored by the metric pass.
-            Training on one instrument and evaluating on several turns
-            the evaluation into a timbre-transfer check.
+            Evaluating on more instruments than are used for training
+            turns the evaluation into a timbre-transfer check.
         features: Feature extractor parameters.
         model: Model architecture parameters.
     """
 
     name: str
-    instrument: Instrument
+    training_instruments: tuple[Instrument, ...]
     evaluation_instruments: tuple[Instrument, ...]
     dataset: DataSpec
     validation: DataSpec
@@ -223,7 +224,9 @@ class TrainingConfig:
             raise ValueError("name must be non-empty")
 
         try:
-            instrument = Instrument(self.instrument)
+            training_instruments = tuple(
+                Instrument(value) for value in self.training_instruments
+            )
             evaluation_instruments = tuple(
                 Instrument(value) for value in self.evaluation_instruments
             )
@@ -231,12 +234,17 @@ class TrainingConfig:
         except ValueError as error:
             raise ValueError(f"invalid instrument: {error}") from error
 
-        object.__setattr__(self, "instrument", instrument)
+        object.__setattr__(
+            self, "training_instruments", training_instruments
+        )
         object.__setattr__(
             self, "evaluation_instruments", evaluation_instruments
         )
         object.__setattr__(self, "features", dict(self.features))
         object.__setattr__(self, "model", dict(self.model))
+
+        if not training_instruments:
+            raise ValueError("at least one training instrument is required")
 
         if not evaluation_instruments:
             raise ValueError("at least one evaluation instrument is required")
@@ -265,10 +273,20 @@ class TrainingConfig:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> TrainingConfig:
-        """Build a config from its JSON-compatible mapping."""
+        """Build a config from its JSON-compatible mapping.
+
+        Configs written before multi-instrument training have a single
+        `instrument` key. Treat it as a one-element list so old
+        checkpoints still load.
+        """
+        training_instruments = data.get("training_instruments")
+
+        if training_instruments is None:
+            training_instruments = (data["instrument"],)
+
         return cls(
             name=data["name"],
-            instrument=data["instrument"],
+            training_instruments=tuple(training_instruments),
             evaluation_instruments=tuple(data["evaluation_instruments"]),
             dataset=DataSpec.from_dict(data["dataset"]),
             validation=DataSpec.from_dict(data["validation"]),
@@ -282,7 +300,9 @@ class TrainingConfig:
         """Return the config as a JSON-compatible mapping."""
         return {
             "name": self.name,
-            "instrument": self.instrument.value,
+            "training_instruments": [
+                instrument.value for instrument in self.training_instruments
+            ],
             "evaluation_instruments": [
                 instrument.value for instrument in self.evaluation_instruments
             ],

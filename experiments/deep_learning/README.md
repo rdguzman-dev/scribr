@@ -4,10 +4,12 @@ Each subdirectory is one model architecture built on the shared
 infrastructure in `common/`:
 
 - `common/spec.py` defines `TrainingConfig` with the training and
-  validation `DataSpec`s. The `features` and `model` sections are plain
-  mappings that the architecture's builders turn into objects.
-- `common/data.py` loads dataset subsets, fingerprints them, and builds
-  the per-instrument synthesizer factory.
+  evaluation instrument lists plus the training and validation
+  `DataSpec`s. The `features` and `model` sections are plain mappings
+  that the architecture's builders turn into objects.
+- `common/data.py` loads dataset subsets, fingerprints them, builds the
+  per-instrument synthesizer factory, and assigns training instruments
+  round-robin.
 - `common/training.py` owns the training loop, checkpointing, and MLflow
   logging.
 - `common/inference.py` scores checkpoints with `mir_eval` and writes
