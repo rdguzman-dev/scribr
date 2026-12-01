@@ -1,6 +1,11 @@
 {
   "name": "basic_pitch",
-  "instrument": "piano",
+  "training_instruments": [
+    "piano",
+    "acoustic_guitar",
+    "electric_guitar",
+    "violin"
+  ],
   "evaluation_instruments": [
     "piano",
     "acoustic_guitar",

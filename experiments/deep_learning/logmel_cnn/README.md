@@ -6,9 +6,10 @@ dataset step: a MIDI pitch, `HOLD`, or `NOTE_OFF`. Predictions decode
 with `decode_pitch_sequence` and score with the shared `mir_eval` batch
 scorer, so results are comparable to the human baseline.
 
-Training is piano-only. Evaluation renders the same references with all
-four instruments, so the per-instrument split measures timbre transfer:
-the model never sees guitar or violin audio during training.
+Training assigns `training_instruments` to examples round-robin, so the
+model sees every configured timbre during each epoch. Evaluation renders
+the same references with all four instruments, and the per-instrument
+split shows where each one lands.
 
 Runs are tracked in a local MLflow SQLite store. Nothing leaves the
 machine.
@@ -78,9 +79,9 @@ epoch 6.
 
 The ablation trains the same configuration twice, once with
 `class_weight_power=1.0` (the old inverse-frequency scheme) and once
-with the tempered default, and compares the best piano-only
-`F-measure_no_offset` on the validation subset. Both arms share the
-seed, data, and schedule.
+with the tempered default, and compares the best
+`F-measure_no_offset` on the piano validation subset. Both arms share
+the seed, data, and schedule.
 
 ```bash
 uv run python -m experiments.deep_learning.logmel_cnn.ablation
@@ -94,9 +95,10 @@ comparison is written as `ablation.json` and `ablation.md` in
 `artifacts/<run name>/`. A summary run tagged `ablation=class-weights`
 collects both scores in MLflow.
 
-Arm checkpoints are selected on piano-only `F-measure_no_offset`.
-Set `optimization.primary_instrument` in a config to apply that rule
-to a regular run; `null` keeps the overall mean.
+Arm checkpoints are selected on the piano `F-measure_no_offset`; the
+other instruments do not affect selection. Set
+`optimization.primary_instrument` in a config to apply that rule to a
+regular run; `null` keeps the overall mean.
 
 ## Tracking
 
@@ -108,7 +110,7 @@ Every run logs to the `scribr-deep-learning` MLflow experiment:
   `hold`, `note_off`) token accuracy, the full `mir_eval` suite as
   `val/<metric>`, and `val/<instrument>/F-measure_no_offset`
 - artifacts: `best.pt`, `config.json`, `history.json`
-- tags: git commit and dirty state, device, training instrument, the
+- tags: git commit and dirty state, device, training instruments, the
   primary metric label, and a SHA-256 fingerprint of the training
   subset
 

@@ -2,7 +2,7 @@
 
 Trains the same configuration twice, once with full inverse-frequency
 weights and once with tempered weights, and compares the best
-piano-only `F-measure_no_offset` on the validation subset. The tempered
+piano `F-measure_no_offset` on the validation subset. The tempered
 arm is the new default; the inverse arm reproduces the original scheme
 from before tempering. Both arms share the seed, data, and schedule, so
 the comparison is paired.
@@ -49,8 +49,8 @@ _DIR = Path(__file__).resolve().parent
 _CONFIG_PATH = _DIR / "config.json"
 _ARTIFACTS_DIR = _DIR / "artifacts"
 
-# The ablation decides on piano-only scores so timbre transfer on the
-# other instruments cannot sway the comparison.
+# The ablation decides on piano scores so timbre transfer on the other
+# instruments cannot sway the comparison.
 PRIMARY_INSTRUMENT = Instrument.PIANO
 PRIMARY_METRIC = "F-measure_no_offset"
 

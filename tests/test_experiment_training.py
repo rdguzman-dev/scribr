@@ -16,6 +16,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from experiments.common.spec import SynthesisSpec
 from experiments.deep_learning.common.data import (
+    RoundRobinMelodyDataset,
     default_synthesizer_factory,
     load_examples,
     subset_fingerprint,
@@ -85,10 +86,30 @@ def fake_factory(instrument: Instrument) -> FakeSynthesizer:
     return FakeSynthesizer()
 
 
+class InstrumentRecordingFactory:
+    """Record which instruments get a synthesizer and which ones run."""
+
+    def __init__(self) -> None:
+        self.created: list[Instrument] = []
+        self.calls: list[Instrument] = []
+
+    def __call__(self, instrument: Instrument) -> FakeSynthesizer:
+        self.created.append(instrument)
+        factory = self
+
+        class RecordingSynthesizer(FakeSynthesizer):
+            def synthesize(self, melody: Melody) -> np.ndarray:
+                factory.calls.append(instrument)
+
+                return super().synthesize(melody)
+
+        return RecordingSynthesizer()
+
+
 def tiny_config() -> TrainingConfig:
     return TrainingConfig(
         name="test_run",
-        instrument=Instrument.PIANO,
+        training_instruments=(Instrument.PIANO, Instrument.VIOLIN),
         evaluation_instruments=(Instrument.PIANO, Instrument.VIOLIN),
         dataset=DataSpec(split="train", max_examples=8, num_workers=0),
         validation=DataSpec(
@@ -151,6 +172,23 @@ def test_config_round_trips_with_head_learning_rate(tmp_path: Path) -> None:
     config.save(path)
 
     assert TrainingConfig.load(path) == config
+
+
+def test_config_loads_legacy_single_training_instrument() -> None:
+    data = tiny_config().to_dict()
+    data.pop("training_instruments")
+    data["instrument"] = "piano"
+
+    config = TrainingConfig.from_dict(data)
+
+    assert config.training_instruments == (Instrument.PIANO,)
+
+
+def test_training_config_requires_an_instrument() -> None:
+    config = tiny_config()
+
+    with pytest.raises(ValueError, match="training instrument"):
+        replace(config, training_instruments=())
 
 
 @pytest.mark.parametrize(
@@ -255,6 +293,34 @@ def test_subset_fingerprint_is_stable_and_sensitive(
 
     assert subset_fingerprint(examples) == subset_fingerprint(examples)
     assert subset_fingerprint(examples[:-1]) != subset_fingerprint(examples)
+
+
+def test_round_robin_dataset_uses_each_training_instrument(
+    data_root: Path,
+) -> None:
+    config = tiny_config()
+    examples = load_examples(
+        DataSpec(split="train", max_examples=4, num_workers=0),
+        root=data_root,
+    )
+    factory = InstrumentRecordingFactory()
+    dataset = RoundRobinMelodyDataset(
+        examples,
+        factory,
+        build_features(config.features),
+        config.training_instruments,
+    )
+
+    for index in range(len(dataset)):
+        dataset[index]
+
+    assert factory.created == [Instrument.PIANO, Instrument.VIOLIN]
+    assert factory.calls == [
+        Instrument.PIANO,
+        Instrument.VIOLIN,
+        Instrument.PIANO,
+        Instrument.VIOLIN,
+    ]
 
 
 def test_default_synthesizer_factory_binds_soundfont_and_synthesis(
@@ -393,7 +459,7 @@ def test_train_logs_run_and_writes_artifacts(
     assert len(runs) == 1
     run = runs[0]
 
-    assert run.data.tags["instrument"] == "piano"
+    assert run.data.tags["training_instruments"] == "piano,violin"
     assert run.data.tags["device"] == "cpu"
     assert run.data.params["model.channels"] == "[4, 8]"
     assert run.data.params["optimization.learning_rate"] == "0.001"

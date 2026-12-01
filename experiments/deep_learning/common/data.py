@@ -3,16 +3,25 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
+from functools import partial
 from itertools import islice
 from pathlib import Path
+
+from torch import Tensor
+from torch.utils.data import Dataset
 
 from experiments.common.synthesis import (
     SynthesizerFactory,
     resolve_soundfont_path,
 )
 from scribr.data import MelodyDataset
+from scribr.deep_learning.common import (
+    FeatureExtractor,
+    SynthesizedMelodyDataset,
+)
 from scribr.representation import MelodyExample
+from scribr.synthesis import Instrument, Synthesizer
 
 from .spec import DataSpec, TrainingConfig
 
@@ -35,6 +44,63 @@ def load_examples(
         raise ValueError(f"{spec.split!r} split contains no examples")
 
     return examples
+
+
+class RoundRobinMelodyDataset(Dataset):
+    """Synthesize each example with the next instrument in a cycle.
+
+    Assignment uses the example index, so each run sees the configured
+    instruments in the same order. Each instrument gets one
+    `SynthesizedMelodyDataset`, whose synthesizer is built on first use
+    in the `DataLoader` worker that needs it.
+
+    Args:
+        examples: Decoded melodies to synthesize.
+        synthesizer_factory: Callable returning a `Synthesizer` for one
+            `Instrument`.
+        features: Feature extractor applied to the synthesized audio.
+        instruments: Instruments assigned round-robin to the examples.
+
+    Raises:
+        ValueError: If `instruments` is empty.
+    """
+
+    def __init__(
+        self,
+        examples: Sequence[MelodyExample],
+        synthesizer_factory: Callable[[Instrument], Synthesizer],
+        features: FeatureExtractor,
+        instruments: Sequence[Instrument],
+    ) -> None:
+        if not instruments:
+            raise ValueError("at least one training instrument is required")
+
+        self.examples = tuple(examples)
+        self.synthesizer_factory = synthesizer_factory
+        self.features = features
+        self.instruments = tuple(instruments)
+        self._datasets: dict[Instrument, SynthesizedMelodyDataset] = {}
+
+    def __len__(self) -> int:
+        return len(self.examples)
+
+    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
+        instrument = self.instruments[index % len(self.instruments)]
+
+        return self._dataset(instrument)[index]
+
+    def _dataset(self, instrument: Instrument) -> SynthesizedMelodyDataset:
+        dataset = self._datasets.get(instrument)
+
+        if dataset is None:
+            dataset = SynthesizedMelodyDataset(
+                self.examples,
+                partial(self.synthesizer_factory, instrument),
+                self.features,
+            )
+            self._datasets[instrument] = dataset
+
+        return dataset
 
 
 def subset_fingerprint(examples: Iterable[MelodyExample]) -> str:
