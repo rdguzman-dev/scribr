@@ -97,6 +97,13 @@ def _run(
     experiment.main()
 
 
+def _latest_run(output: Path) -> Path:
+    return max(
+        output.glob("runs/*/*"),
+        key=lambda path: path.stat().st_mtime_ns,
+    )
+
+
 def test_manifest_default_cap_shared_scores_and_provenance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
 ) -> None:
@@ -105,7 +112,7 @@ def test_manifest_default_cap_shared_scores_and_provenance(
     # The unselected example must not be opened or sent to Gemini.
     (source / "4.wav").unlink()
     _run(monkeypatch, source, output)
-    report = json.loads((output / "report.json").read_text())
+    report = json.loads((_latest_run(output) / "report.json").read_text())
     assert report["experiment"] == "llm_gemini"
     assert report["overall"]["F-measure_no_offset"] == 1
     assert report["overall"]["F-measure"] == 1
@@ -116,15 +123,17 @@ def test_manifest_default_cap_shared_scores_and_provenance(
     ]
     assert report["parameters"]["model"] == "offline-model"
     assert "google-genai" in report["metadata"]["package_versions"]
-    assert len(list((output / "predictions").glob("*.txt"))) == 4
-    assert (output / "report.md").is_file()
-    assert "offline-key" not in (output / "report.json").read_text()
+    assert len(list((_latest_run(output) / "predictions").glob("*.txt"))) == 4
+    assert (_latest_run(output) / "report.md").is_file()
+    assert (
+        "offline-key" not in (_latest_run(output) / "report.json").read_text()
+    )
     # Identical audio is deliberately shared by these fixtures.
     assert (report["llm"]["api_calls"], report["llm"]["cache_hits"]) == (1, 3)
     provider.close.assert_called_once()
     monkeypatch.delenv("GEMINI_API_KEY")
     _run(monkeypatch, source, output)
-    rerun = json.loads((output / "report.json").read_text())
+    rerun = json.loads((_latest_run(output) / "report.json").read_text())
     assert (rerun["llm"]["api_calls"], rerun["llm"]["cache_hits"]) == (0, 4)
     assert provider.models.generate_content.call_count == 1
 
@@ -143,7 +152,7 @@ def test_custom_cap_and_disabled_cache(
         "--no-cache",
         "--unquantized",
     )
-    report = json.loads((output / "report.json").read_text())
+    report = json.loads((_latest_run(output) / "report.json").read_text())
     assert report["metadata"]["num_examples"] == 2
     assert report["parameters"]["quantize"] is False
     assert report["llm"]["cache_enabled"] is False
@@ -200,8 +209,8 @@ def test_all_invalid_answers_are_scored_and_write_complete_reports(
     )
     with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output, "--max-attempts", "1")
-    report = json.loads((output / "report.json").read_text())
-    records = json.loads((output / "responses.json").read_text())
+    report = json.loads((_latest_run(output) / "report.json").read_text())
+    records = json.loads((_latest_run(output) / "responses.json").read_text())
     assert report["metadata"]["num_examples"] == 4
     assert report["overall"]["F-measure_no_offset"] == 0
     assert report["llm"]["invalid_count"] == 4
@@ -265,14 +274,14 @@ def test_qwen_cli_records_provider_and_endpoint(
         "--base-url",
         "https://ws-test.ap-southeast-1.maas.aliyuncs.com/api/v1",
     )
-    report = json.loads((output / "report.json").read_text())
+    report = json.loads((_latest_run(output) / "report.json").read_text())
     assert report["experiment"] == "llm_qwen"
     assert report["llm"]["provider"] == "qwen"
     assert report["overall"]["F-measure_no_offset"] == 1
     assert report["parameters"]["qwen_base_url"].endswith(
         "/compatible-mode/v1/"
     )
-    records = json.loads((output / "responses.json").read_text())
+    records = json.loads((_latest_run(output) / "responses.json").read_text())
     prompt = json.loads(received[0].content)["messages"][0]["content"][0][
         "text"
     ]
@@ -324,8 +333,8 @@ def test_invalid_and_failed_examples_continue_without_biasing_mean(
     ]
     with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output, "--no-cache", "--max-attempts", "2")
-    report = json.loads((output / "report.json").read_text())
-    run = json.loads((output / "responses.json").read_text())
+    report = json.loads((_latest_run(output) / "report.json").read_text())
+    run = json.loads((_latest_run(output) / "responses.json").read_text())
     assert report["metadata"]["num_examples"] == 3
     assert report["overall"]["F-measure_no_offset"] == pytest.approx(1 / 3)
     assert report["overall"]["F-measure"] == pytest.approx(1 / 3)
@@ -354,7 +363,7 @@ def test_invalid_and_failed_examples_continue_without_biasing_mean(
     assert len(report["parse_errors"]) == 2
     assert (
         "sensitive provider body"
-        not in (output / "responses.json").read_text()
+        not in (_latest_run(output) / "responses.json").read_text()
     )
     assert provider.models.generate_content.call_count == 5
     printed = capsys.readouterr().out
@@ -383,13 +392,13 @@ def test_prompt_prints_before_first_request_and_run_records_include_cache_hits(
 
     provider.models.generate_content.side_effect = respond
     _run(monkeypatch, source, output)
-    run = json.loads((output / "responses.json").read_text())
+    run = json.loads((_latest_run(output) / "responses.json").read_text())
     assert len(printed_before_request) == 1
     assert run["schema_version"] == 1
     assert run["setup"]["provider"] == "gemini"
     assert run["setup"]["model"] == "offline-model"
     assert run["setup"]["generation_options"]["temperature"] == 0
-    assert run["setup"]["prompt_version"] == 1
+    assert run["setup"]["prompt_version"] == "v0"
     assert run["setup"]["selected_ids"] == [
         item.id for item in manifest.examples
     ]
@@ -416,7 +425,7 @@ def test_prompt_prints_before_first_request_and_run_records_include_cache_hits(
     provider.models.generate_content.side_effect = AssertionError("cache miss")
     monkeypatch.delenv("GEMINI_API_KEY")
     _run(monkeypatch, source, output)
-    reused = json.loads((output / "responses.json").read_text())
+    reused = json.loads((_latest_run(output) / "responses.json").read_text())
     assert reused["summary"]["cache_hits"] == 3
     assert reused["summary"]["new_prompt_tokens"] == 0
     assert reused["summary"]["api_elapsed_seconds"] == 0
@@ -438,9 +447,93 @@ def test_valid_silence_is_not_counted_as_invalid(
     )
     with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output)
-    run = json.loads((output / "responses.json").read_text())
+    run = json.loads((_latest_run(output) / "responses.json").read_text())
     assert run["summary"]["invalid_count"] == 0
     assert run["examples"][0]["prediction"] == {"notes": []}
     assert run["examples"][0]["status"] == "valid"
     assert run["examples"][0]["prompt_tokens"] is None
     assert run["examples"][0]["token_usage_reason"]
+
+
+def test_prompt_selection_and_unique_runs_preserve_earlier_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    _manifest(source, 1)
+    _run(monkeypatch, source, output)
+    first = _latest_run(output)
+    original = (first / "responses.json").read_bytes()
+    _run(monkeypatch, source, output, "--prompt-version", "v2-attacks")
+    second = _latest_run(output)
+    assert first != second
+    assert first.parent.name == "v0" and second.parent.name == "v2-attacks"
+    report = json.loads((second / "report.json").read_text())
+    records = json.loads((second / "responses.json").read_text())
+    assert report["llm"]["prompt_version"] == "v2-attacks"
+    assert report["setup"] == records["setup"]
+    assert "Count every audible re-attack" in report["setup"]["prompt"]
+    assert (first / "responses.json").read_bytes() == original
+    assert provider.models.generate_content.call_count == 2
+
+
+def test_named_run_cannot_overwrite_previous_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    _manifest(source, 1)
+    _run(monkeypatch, source, output, "--run-name", "saved")
+    path = output / "runs" / "v0" / "saved" / "responses.json"
+    original = path.read_bytes()
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, source, output, "--run-name", "saved")
+    assert path.read_bytes() == original
+    assert provider.models.generate_content.call_count == 1
+
+
+def test_unknown_prompt_is_rejected_before_materialization(
+    monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    materialize = MagicMock()
+    monkeypatch.setattr(experiment, "materialize", materialize)
+    monkeypatch.setattr(
+        sys, "argv", ["evaluate", "--prompt-version", "missing"]
+    )
+    with pytest.raises(SystemExit):
+        experiment.main()
+    materialize.assert_not_called()
+    provider.models.generate_content.assert_not_called()
+
+
+def test_prompt_development_config_uses_seeded_validation() -> None:
+    config = ExperimentSpec.load(
+        Path(experiment.__file__).parent / "validation_config.json"
+    )
+    assert config.dataset == DatasetSpec(
+        "validation", 4, seed=42, sampling="reservoir"
+    )
+    assert (
+        config.synthesis
+        == ExperimentSpec.load("experiments/llm/config.json").synthesis
+    )
+
+
+def test_default_evaluation_uses_a_separate_validation_input_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    directory = tmp_path / "artifacts" / "validation"
+    manifest = _manifest(directory, 1)
+    spec = replace(
+        manifest.config,
+        dataset=DatasetSpec("validation", 1, seed=42, sampling="reservoir"),
+    )
+    spec.save(tmp_path / "validation_config.json")
+    manifest = replace(manifest, config=spec)
+    materialize = MagicMock(return_value=manifest)
+    monkeypatch.setattr(experiment, "materialize", materialize)
+    monkeypatch.setattr(experiment, "_DIR", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["evaluate"])
+    experiment.main()
+    assert materialize.call_args.args[0].dataset == spec.dataset
+    assert materialize.call_args.args[1] == directory
+    report = json.loads((_latest_run(directory) / "report.json").read_text())
+    assert report["setup"]["dataset"]["split"] == "validation"

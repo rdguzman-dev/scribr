@@ -11,28 +11,7 @@ from scribr.representation import (
     melody_from_text,
 )
 
-PROMPT_VERSION = 1
-_HEADER = "pitch, onset, offset"
-
-
-def transcription_prompt(tempo: float, duration_beats: float) -> str:
-    """Request a note table without exposing reference notes to the model."""
-    return f"""Transcribe the attached monophonic instrumental audio precisely.
-Return only a CSV-like table with this header:
-{_HEADER}
-Each following row must contain a scientific pitch name (C4 is MIDI 60,
-F#3 and Bb5 are valid), onset, and offset. Pitches must be in A0-C8
-(MIDI {DATASET_MIN_PITCH}-{DATASET_MAX_PITCH}).
-Times are quarter-note beats from the FIRST AUDIO SAMPLE, not seconds.
-Tempo is {tempo:.12g} BPM; beats = seconds * {tempo:.12g} / 60.
-Audio duration is {duration_beats:.12g} beats. All times must be finite,
-0 <= onset < offset <= {duration_beats:.12g}.
-Use decimal numbers and one row per note, ordered by onset, without overlap.
-Preserve initial rests, gaps, and separate re-attacks of the same pitch.
-Estimate actual note releases; do not transcribe reverberation or instrument
-release tails as extra notes. Do not force timings onto a grid.
-For silence, return ONLY the header. Do not include explanations, Markdown,
-JSON, MIDI data, or extra columns."""
+from .prompts import transcription_prompt as transcription_prompt
 
 
 def parse_response(

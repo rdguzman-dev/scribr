@@ -17,20 +17,6 @@ class QwenAPIError(RuntimeError):
         super().__init__(f"Qwen request failed (HTTP {code})")
 
 
-def timing_instructions(tempo: float, duration_beats: float) -> str:
-    """Reinforce the distinction between seconds and quarter-note beats."""
-    duration_seconds = duration_beats * 60 / tempo
-    return f"""
-Timing check: the attached file is {duration_seconds:.9g} seconds long,
-which equals {duration_beats:.9g} quarter-note beats at {tempo:.9g} BPM.
-One second equals {tempo / 60:.9g} beats. A timestamp of 0.5 seconds equals
-{tempo / 120:.9g} beats; a timestamp of 1.0 seconds equals {tempo / 60:.9g} beats.
-Use the first FILE SAMPLE as beat zero, including all initial silence.
-Do not shift the first note to zero unless it starts at the first sample.
-Do not shorten note durations by returning seconds instead of beats.
-Check the timestamp conversion before returning the table."""
-
-
 def generate_note_table(
     client: httpx2.Client,
     model: str,
@@ -86,6 +72,7 @@ def generate_note_table(
         "stream": True,
         "stream_options": {"include_usage": True},
         "max_tokens": max_output_tokens,
+        "temperature": 0,
     }
     started = time.monotonic()
     pieces: list[str] = []

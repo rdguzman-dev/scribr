@@ -18,9 +18,14 @@ from google.genai import errors, types
 from scribr.representation import Melody
 from scribr.wav import encode_wav
 
-from .qwen import QwenAPIError, generate_note_table, timing_instructions
+from .prompts import (
+    DEFAULT_PROMPT_VERSION,
+    get_prompt_version,
+    transcription_prompt,
+)
+from .qwen import QwenAPIError, generate_note_table
 from .record import RequestRecord, TranscriptionRecord
-from .table import PROMPT_VERSION, parse_response, transcription_prompt
+from .table import parse_response
 
 # Leave room for base64 and request metadata below the inline request limit.
 _MAX_WAV_BYTES = 10 * 1024 * 1024
@@ -52,6 +57,7 @@ class LLMConfig:
             then restore their duration in the returned note times.
         silence_threshold: Normalized amplitude floor for optional cropping.
             Two PCM16 steps exclude FluidSynth's low-level dither.
+        prompt_version: Immutable prompt registry ID; defaults to `v0`.
     """
 
     model: str | None = None
@@ -65,8 +71,10 @@ class LLMConfig:
     qwen_base_url: str | None = None
     trim_leading_silence: bool = False
     silence_threshold: float = 2 / 32768
+    prompt_version: str = DEFAULT_PROMPT_VERSION
 
     def __post_init__(self) -> None:
+        get_prompt_version(self.prompt_version)
         if self.provider not in ("gemini", "qwen"):
             raise ValueError("provider must be gemini or qwen")
         if self.provider == "qwen":
@@ -256,9 +264,12 @@ class LLMTranscriber:
                 waveform = waveform[first_sample:]
                 wav = encode_wav(waveform, sample_rate)
         duration = waveform.size / sample_rate * tempo / 60
-        prompt = transcription_prompt(tempo, duration)
-        if self.config.provider == "qwen":
-            prompt += timing_instructions(tempo, duration)
+        prompt = transcription_prompt(
+            tempo,
+            duration,
+            version=self.config.prompt_version,
+            provider=self.config.provider,
+        )
         record.prompt = prompt
         if self.on_prompt is not None:
             self.on_prompt(prompt)
@@ -464,11 +475,11 @@ class LLMTranscriber:
         request = {
             "provider": self.config.provider,
             "model": self.config.model,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": self.config.prompt_version,
             "prompt": prompt,
             "audio_sha256": hashlib.sha256(wav).hexdigest(),
             "max_output_tokens": self.config.max_output_tokens,
-            "temperature": 0 if self.config.provider == "gemini" else None,
+            "temperature": 0,
         }
         if self.config.provider == "qwen":
             request["base_url"] = self.config.qwen_base_url

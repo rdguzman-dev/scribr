@@ -87,6 +87,7 @@ def test_streamed_qwen_audio_and_protocol(tmp_path: Path) -> None:
     body = json.loads(request.content)
     assert body["model"] == "qwen3.8-omni-flash"
     assert body["stream"] is True
+    assert body["temperature"] == 0
     assert body["stream_options"] == {"include_usage": True}
     assert body["modalities"] == ["text"]
     prompt, audio = body["messages"][0]["content"]
