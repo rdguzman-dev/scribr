@@ -22,18 +22,20 @@ from scribr.synthesis.instruments import Instrument
 
 @dataclass(frozen=True, slots=True)
 class DataSpec:
-    """One split slice of the dataset.
+    """One random slice of a dataset split.
 
     Attributes:
         split: Dataset split to stream.
-        max_examples: Number of leading records to keep. The subset is a
-            prefix of the stored shard order, so it does not depend on
-            worker count.
+        max_examples: Number of records to draw uniformly without
+            replacement from the whole split.
+        seed: Seed for the draw. The same split, size, and seed select
+            the same records.
         num_workers: `DataLoader` workers used for this split.
     """
 
     split: str = "train"
     max_examples: int = 10_000
+    seed: int = 42
     num_workers: int = 4
 
     def __post_init__(self) -> None:
@@ -46,15 +48,23 @@ class DataSpec:
         if self.max_examples < 1:
             raise ValueError("max_examples must be positive")
 
+        if self.seed < 0:
+            raise ValueError("seed must be non-negative")
+
         if self.num_workers < 0:
             raise ValueError("num_workers must be non-negative")
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DataSpec:
-        """Build a spec from its JSON-compatible mapping."""
+        """Build a spec from its JSON-compatible mapping.
+
+        Configs written before random subset selection have no `seed`.
+        They keep the default seed so old checkpoints still load.
+        """
         return cls(
             split=data["split"],
             max_examples=data["max_examples"],
+            seed=data.get("seed", 42),
             num_workers=data["num_workers"],
         )
 
@@ -63,6 +73,7 @@ class DataSpec:
         return {
             "split": self.split,
             "max_examples": self.max_examples,
+            "seed": self.seed,
             "num_workers": self.num_workers,
         }
 

@@ -189,7 +189,16 @@ def evaluate_main(
         "--max-examples",
         type=int,
         default=512,
-        help="number of leading records to score",
+        help="number of records to sample and score",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help=(
+            "random sample seed; defaults to validation.seed from the "
+            "checkpoint config"
+        ),
     )
     parser.add_argument(
         "--num-workers",
@@ -227,10 +236,14 @@ def evaluate_main(
     model = build_model(config.model, config.features)
     model.load_state_dict(payload["model_state_dict"])
 
+    sample_seed = (
+        args.seed if args.seed is not None else config.validation.seed
+    )
     examples = load_examples(
         DataSpec(
             split=args.split,
             max_examples=args.max_examples,
+            seed=sample_seed,
             num_workers=args.num_workers,
         ),
         root=args.data_root,

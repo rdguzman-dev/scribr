@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Iterable, Sequence
 from functools import partial
-from itertools import islice
 from pathlib import Path
 
 from torch import Tensor
@@ -16,6 +15,7 @@ from experiments.common.synthesis import (
     resolve_soundfont_path,
 )
 from scribr.data import MelodyDataset
+from scribr.data.sampling import reservoir_sample
 from scribr.deep_learning.common import (
     FeatureExtractor,
     SynthesizedMelodyDataset,
@@ -31,19 +31,19 @@ def load_examples(
     *,
     root: str | Path | None = None,
 ) -> list[MelodyExample]:
-    """Load the first `spec.max_examples` records of a split.
+    """Draw `spec.max_examples` records from a split without replacement.
 
-    The subset is a prefix of the stored shard order, so it is
-    deterministic and independent of `DataLoader` worker count. Records
-    are held as decoded examples; audio is still synthesized on demand.
+    The draw covers the whole split and uses `spec.seed`, so the same
+    split, size, and seed select the same records. The stream is held in
+    memory only up to `spec.max_examples` decoded examples.
+
+    Raises:
+        ValueError: If the split contains fewer than `spec.max_examples`
+            records.
     """
     dataset = MelodyDataset(split=spec.split, root=root, shuffle=False)
-    examples = list(islice(dataset, spec.max_examples))
 
-    if not examples:
-        raise ValueError(f"{spec.split!r} split contains no examples")
-
-    return examples
+    return reservoir_sample(dataset, spec.max_examples, seed=spec.seed)
 
 
 class RoundRobinMelodyDataset(Dataset):

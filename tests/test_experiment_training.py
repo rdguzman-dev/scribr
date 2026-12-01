@@ -49,6 +49,7 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
     build_features,
     build_model,
 )
+from scribr.data import MelodyDataset
 from scribr.deep_learning.common import NUM_CLASSES
 from scribr.representation import STEPS_PER_MELODY, Melody
 from scribr.synthesis import Instrument
@@ -111,9 +112,11 @@ def tiny_config() -> TrainingConfig:
         name="test_run",
         training_instruments=(Instrument.PIANO, Instrument.VIOLIN),
         evaluation_instruments=(Instrument.PIANO, Instrument.VIOLIN),
-        dataset=DataSpec(split="train", max_examples=8, num_workers=0),
+        dataset=DataSpec(
+            split="train", max_examples=8, seed=7, num_workers=0
+        ),
         validation=DataSpec(
-            split="validation", max_examples=4, num_workers=0
+            split="validation", max_examples=4, seed=7, num_workers=0
         ),
         synthesis=SynthesisSpec(
             sample_rate=22_050,
@@ -158,6 +161,17 @@ def test_config_round_trips_through_json(tmp_path: Path) -> None:
     assert TrainingConfig.load(path) == config
 
 
+def test_config_defaults_a_missing_seed_for_old_checkpoints() -> None:
+    data = tiny_config().to_dict()
+    data["dataset"].pop("seed")
+    data["validation"].pop("seed")
+
+    config = TrainingConfig.from_dict(data)
+
+    assert config.dataset.seed == 42
+    assert config.validation.seed == 42
+
+
 def test_config_round_trips_with_head_learning_rate(tmp_path: Path) -> None:
     config = tiny_config()
     config = replace(
@@ -196,6 +210,7 @@ def test_training_config_requires_an_instrument() -> None:
     [
         lambda: DataSpec(split="bogus"),
         lambda: DataSpec(max_examples=0),
+        lambda: DataSpec(seed=-1),
         lambda: DataSpec(num_workers=-1),
         lambda: OptimizationSpec(epochs=0),
         lambda: OptimizationSpec(head_learning_rate=0.0),
@@ -287,7 +302,7 @@ def test_subset_fingerprint_is_stable_and_sensitive(
     data_root: Path,
 ) -> None:
     examples = load_examples(
-        DataSpec(split="test", max_examples=4, num_workers=0),
+        DataSpec(split="test", max_examples=4, seed=7, num_workers=0),
         root=data_root,
     )
 
@@ -300,7 +315,7 @@ def test_round_robin_dataset_uses_each_training_instrument(
 ) -> None:
     config = tiny_config()
     examples = load_examples(
-        DataSpec(split="train", max_examples=4, num_workers=0),
+        DataSpec(split="train", max_examples=4, seed=7, num_workers=0),
         root=data_root,
     )
     factory = InstrumentRecordingFactory()
@@ -321,6 +336,41 @@ def test_round_robin_dataset_uses_each_training_instrument(
         Instrument.PIANO,
         Instrument.VIOLIN,
     ]
+
+
+def test_load_examples_samples_the_whole_split(data_root: Path) -> None:
+    ordered = list(MelodyDataset(split="train", root=data_root))
+    spec = DataSpec(
+        split="train", max_examples=4, seed=42, num_workers=0
+    )
+
+    first = load_examples(spec, root=data_root)
+    second = load_examples(spec, root=data_root)
+    other = load_examples(replace(spec, seed=43), root=data_root)
+
+    first_pitches = [example.pitch_sequence for example in first]
+    ordered_pitches = [
+        example.pitch_sequence for example in ordered[:4]
+    ]
+
+    assert first_pitches == [
+        example.pitch_sequence for example in second
+    ]
+    assert first_pitches != [
+        example.pitch_sequence for example in other
+    ]
+    assert first_pitches != ordered_pitches
+
+
+def test_load_examples_rejects_a_short_split(data_root: Path) -> None:
+    with pytest.raises(ValueError, match="contains only 4 item"):
+        load_examples(
+            DataSpec(
+                split="test", max_examples=5, seed=42, num_workers=0
+            ),
+            root=data_root,
+        )
+
 
 
 def test_default_synthesizer_factory_binds_soundfont_and_synthesis(
@@ -579,7 +629,7 @@ def test_run_evaluation_writes_reports(
     features = build_features(config.features)
     model = build_model(config.model, config.features)
     examples = load_examples(
-        DataSpec(split="test", max_examples=2, num_workers=0),
+        DataSpec(split="test", max_examples=2, seed=7, num_workers=0),
         root=data_root,
     )
 
