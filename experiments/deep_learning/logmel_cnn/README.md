@@ -43,15 +43,18 @@ best validation `F-measure_no_offset`.
 
 The committed `config.json` is the first real run: 10,000 training
 melodies and 1,000 validation melodies, 30 epochs, AdamW with a cosine
-schedule.
+schedule. Training and validation draw seeded random samples from their
+whole splits instead of taking shard prefixes. Keep the validation seed
+and size fixed so scores stay comparable between runs; changing either
+selects a different validation sample.
 
 ```bash
 uv run python -m experiments.deep_learning.logmel_cnn.train
 ```
 
 Scale the training subset only if validation loss is still falling at
-the end. Double `dataset.max_examples` and rerun; keep the validation
-subset fixed so runs stay comparable.
+the end. Double `dataset.max_examples` and rerun. A larger sample uses
+more of the split, but it is a new draw even when the seed stays fixed.
 
 Training weighs the cross-entropy loss by tempered inverse token
 frequency. `HOLD` and `NOTE_OFF` together are the majority of the 90
@@ -148,9 +151,12 @@ from synthesized audio are noisy because instrument release tails should
 not be transcribed as notes. Only evaluate the test split with a frozen
 config.
 
-The deep learning evaluator scores split prefixes, so it cannot select the
-human baseline's seeded random subset. Compare the two approaches on the
-full test split instead.
+The evaluator also draws a seeded random sample from the requested
+split. `--seed` defaults to `validation.seed` in the checkpoint config.
+This is not the same sample as the human baseline's seeded subset: the
+human baseline uses `random.sample` over a materialized split, while the
+evaluator streams through the reservoir sampler. Compare the approaches
+on the full test split instead.
 
 ## Layout
 

@@ -15,11 +15,13 @@
   "dataset": {
     "split": "train",
     "max_examples": 10000,
+    "seed": 42,
     "num_workers": 4
   },
   "validation": {
     "split": "validation",
     "max_examples": 1000,
+    "seed": 42,
     "num_workers": 4
   },
   "synthesis": {
