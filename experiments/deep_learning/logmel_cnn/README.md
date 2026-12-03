@@ -103,6 +103,62 @@ other instruments do not affect selection. Set
 `optimization.primary_instrument` in a config to apply that rule to a
 regular run; `null` keeps the overall mean.
 
+## Hyperparameter tuning
+
+The tuning entry point searches the multi-instrument configuration in
+two stages and then trains the final model on the full subset:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.tune
+```
+
+Stage 1 screens the full `class_weight_power` by `learning_rate` grid
+on 2,000 training melodies, 256 validation melodies, and 8 epochs with
+seed 42. Stage 2 promotes the top three combinations, re-runs them on
+5,000 training melodies and 10 epochs, then searches `dropout` and
+`weight_decay` around the best optimizer setting. A representation-only
+ablation follows with the optimizer frozen, varying `hop_length` and
+`n_mels`. Every stage uses the same 256-example validation subset and
+selects on mean `F-measure_no_offset` across all four evaluation
+instruments. The test split is not scored until the config is frozen.
+
+| Knob | Values |
+| --- | --- |
+| `optimization.class_weight_power` | 0.25, 0.5, 0.75 |
+| `optimization.learning_rate` | 3e-4, 1e-3, 3e-3 (floor at 10%) |
+| `model.dropout` | 0.0, 0.1, 0.2, 0.3 |
+| `optimization.weight_decay` | 0, 1e-4, 1e-3 |
+| `features.hop_length` | 128, 256 (`num_frames` follows the hop) |
+| `features.n_mels` | 64, 128, 256 |
+
+The search keeps the model channels, batch size, gradient clip, class
+weighting, synthesis settings, training instruments, and evaluation
+instruments fixed. It raises `optimization.metric_examples` from 128 to
+256 so checkpoint selection is not decided by a small metric pass.
+
+`--top-k` changes how many stage-1 trials stage 2 promotes (default 3).
+`--skip-final` stops after the search, and `--skip-test` leaves the
+frozen checkpoint unscored. `--test-examples` sets the one test sample
+size (default 512).
+
+The run writes the trial table and chosen config under
+`artifacts/<run name>/`:
+
+- `trials.csv`: every trial with its parameters, best epoch, mean score,
+  and per-instrument scores.
+- `tuning.json` and `tuning.md`: the search space, baseline comparison,
+  chosen values, final validation scores, and test scores.
+- `chosen_config.json`: the selected config with the full 10,000-melody,
+  30-epoch final budget. It can replace `config.json` after the run.
+- `final/best.pt` and `test/report.{json,md}`: the frozen checkpoint and
+  its one test evaluation.
+
+The reference is the previous piano-only full run
+`logmel_cnn-20261009-002829`, which scored 0.2433 mean
+`F-measure_no_offset` at epoch 25 (piano 0.4270, acoustic guitar 0.2060,
+electric guitar 0.2016, violin 0.1385) with the old 128-example metric
+pass. The report repeats that comparison next to the tuned final score.
+
 ## Tracking
 
 Every run logs to the `scribr-deep-learning` MLflow experiment:
@@ -166,6 +222,7 @@ experiments/deep_learning/logmel_cnn/
 ├── pipeline.py  # log-mel feature and CNN builders
 ├── train.py     # training entry point
 ├── ablation.py  # old vs tempered class weights
+├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point
 └── artifacts/   # gitignored checkpoints and reports
 ```
