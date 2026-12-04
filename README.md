@@ -345,6 +345,10 @@ Gemini or Qwen audio input and the shared CSV-like note-table format; see
 evaluation limits, and offline tests. LLM prompt development uses immutable
 versions on the validation split, preserves each run, and compares saved
 outputs offline; see [`experiments/llm/PROMPTS.md`](experiments/llm/PROMPTS.md).
+
+The LLM results on the updated 40-example human evaluation subset are in
+[`experiments/llm/results/human_baseline`](experiments/llm/results/human_baseline/README.md).
+
 Each approach implements `Transcriber`
 and returns the canonical `Melody`:
 
