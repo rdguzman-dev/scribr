@@ -324,6 +324,13 @@ the existing four-example manifest must not be overwritten or silently
 substituted. For the final test comparison, explicitly pass `--config
 experiments/llm/config.json` and a separate `--artifacts-dir` for test inputs.
 
+## Human evaluation subset
+
+The LLM run on the updated 40-example human baseline subset is published under
+[`results/human_baseline`](results/human_baseline/README.md). That bundle keeps
+the predictions, raw answer records, and reports together outside the ignored
+artifacts tree. Its README records the exact manifest and frozen method.
+
 ## Offline tests
 
 ```bash
