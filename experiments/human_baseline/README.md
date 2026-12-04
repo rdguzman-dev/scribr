@@ -35,9 +35,10 @@ artifacts/
 Running it again reuses the existing manifest; `--force` rebuilds
 everything. The manifest records the config, the selected dataset indices,
 and file hashes. It holds no timestamps or filesystem paths, so the same
-inputs always produce the same files. The WAV directory is gitignored. The
-references, manifest, transcriptions, and the completed run's reports are
-committed.
+inputs always produce the same files. The WAVs, references, manifest,
+transcriptions, and the completed run's reports are committed. The 40 WAVs add
+about 15 MB, which keeps the evaluation inputs available without the dataset
+and SoundFont.
 
 ## Transcribe
 
