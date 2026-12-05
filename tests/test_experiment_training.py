@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -15,6 +16,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from experiments.common.spec import SynthesisSpec
+from experiments.deep_learning.common import inference
 from experiments.deep_learning.common.data import (
     RoundRobinMelodyDataset,
     default_synthesizer_factory,
@@ -666,6 +668,46 @@ def test_run_evaluation_writes_reports(
     assert "## Overall metrics" in markdown
     assert "## Per-instrument metrics" in markdown
     assert "## Examples" not in markdown
+
+
+def test_run_evaluation_retries_without_workers_after_broken_pipe(
+    monkeypatch: pytest.MonkeyPatch,
+    data_root: Path,
+) -> None:
+    config = tiny_config()
+    features = build_features(config.features)
+    model = build_model(config.model, config.features)
+    examples = load_examples(
+        DataSpec(split="test", max_examples=2, seed=7, num_workers=0),
+        root=data_root,
+    )
+    attempts: list[int] = []
+    real_loader = inference.DataLoader
+
+    def flaky_loader(*args: Any, **kwargs: Any) -> DataLoader:
+        attempts.append(kwargs["num_workers"])
+
+        if kwargs["num_workers"] > 0:
+            raise BrokenPipeError(32, "Broken pipe")
+
+        return real_loader(*args, **kwargs)
+
+    monkeypatch.setattr(inference, "DataLoader", flaky_loader)
+
+    with pytest.warns(RuntimeWarning, match="failed to start"):
+        evaluation = run_evaluation(
+            model,
+            features,
+            torch.device("cpu"),
+            examples,
+            config,
+            fake_factory,
+            batch_size=2,
+            num_workers=2,
+        )
+
+    assert attempts == [2, 0, 2, 0]
+    assert len(evaluation.per_example) == 4
 
 
 def _arm_result(name: str, score: float) -> ArmResult:
