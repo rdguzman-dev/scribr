@@ -9,6 +9,7 @@ and per-instrument means plus the per-example rows.
 from __future__ import annotations
 
 import platform
+import warnings
 from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
@@ -87,13 +88,14 @@ def run_evaluation(
                 partial(synthesizer_factory, instrument),
                 features,
             )
-            loader = DataLoader(
+            estimates = _estimates_with_fallback(
                 dataset,
+                model,
+                device,
+                decode,
                 batch_size=batch_size,
-                shuffle=False,
                 num_workers=num_workers,
             )
-            estimates = _estimates(loader, model, device, decode)
 
             for position, (example, estimate) in enumerate(
                 zip(examples, estimates)
@@ -185,6 +187,56 @@ def write_report(
         report,
         artifacts,
         provenance={"split": split, "checkpoint": str(checkpoint)},
+    )
+
+
+def _estimates_with_fallback(
+    dataset: SynthesizedMelodyDataset,
+    model: nn.Module,
+    device: torch.device,
+    decode: Callable[[Sequence[int]], Melody],
+    *,
+    batch_size: int,
+    num_workers: int,
+) -> list[Melody]:
+    """Run one instrument pass, retrying in-process if a worker dies.
+
+    A spawned worker can die before it reads its startup data, which
+    surfaces as `BrokenPipeError` in the parent. Retry without workers
+    so a transient process-start failure does not abort the run.
+    """
+    try:
+        return _estimates(
+            _loader(dataset, batch_size, num_workers),
+            model,
+            device,
+            decode,
+        )
+    except BrokenPipeError:
+        if num_workers == 0:
+            raise
+
+    warnings.warn(
+        "evaluation worker failed to start; retrying without workers",
+        RuntimeWarning,
+        stacklevel=2,
+    )
+
+    return _estimates(
+        _loader(dataset, batch_size, 0), model, device, decode
+    )
+
+
+def _loader(
+    dataset: SynthesizedMelodyDataset,
+    batch_size: int,
+    num_workers: int,
+) -> DataLoader:
+    return DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
     )
 
 
