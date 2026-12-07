@@ -58,6 +58,30 @@ small and its weights need to move toward FluidSynth timbres.
 uv run python -m experiments.deep_learning.basic_pitch.train
 ```
 
+## Evaluation
+
+Score a checkpoint on a dataset split:
+
+```bash
+uv run python -m experiments.deep_learning.basic_pitch.evaluate \
+  --checkpoint artifacts/<run name>/best.pt \
+  --split test --max-examples 512
+```
+
+To score the exact finalized human evaluation recordings instead, pass the
+human-baseline manifest. This verifies each WAV and reference hash and scores
+the recorded audio without re-synthesis:
+
+```bash
+uv run python -m experiments.deep_learning.basic_pitch.evaluate \
+  --checkpoint artifacts/<run name>/best.pt \
+  --manifest experiments/human_baseline/artifacts/manifest.json
+```
+
+Both modes load the model and features from the checkpoint, write
+`report.json` and `report.md` next to it (or under `--artifacts-dir`), and log
+a separate MLflow evaluation run.
+
 ## Transfer ablation
 
 Train the same config a second time with `model.pretrained` set to

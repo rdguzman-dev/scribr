@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import platform
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -19,6 +19,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from experiments.common.markdown import display
+from experiments.common.materialize import Manifest
 from experiments.common.report import (
     ExampleReport,
     InstrumentReport,
@@ -31,7 +32,9 @@ from experiments.common.scoring import (
     evaluate_predictions,
     group_counts,
 )
+from experiments.common.transcription import Recording, score_recordings
 from scribr.deep_learning.common import (
+    DeepLearningTranscriber,
     FeatureExtractor,
     SynthesizedMelodyDataset,
     melody_from_classes,
@@ -112,6 +115,34 @@ def run_evaluation(
     return evaluate_predictions(items, tempo=config.synthesis.tempo)
 
 
+def run_recordings_evaluation(
+    model: nn.Module,
+    features: FeatureExtractor,
+    device: torch.device,
+    recordings: Iterable[Recording],
+    *,
+    tempo: float,
+    training_tempo: float,
+    decode: Callable[[Sequence[int]], Melody] = melody_from_classes,
+) -> ExperimentEvaluation:
+    """Transcribe materialized recordings and score them by group.
+
+    Unlike `run_evaluation`, this scores the exact WAV files in a
+    manifest instead of re-synthesizing the references with every
+    evaluation instrument.
+    """
+    transcriber = DeepLearningTranscriber(
+        model,
+        features,
+        training_tempo=training_tempo,
+        device=device,
+        decode=decode,
+    )
+    evaluation, _ = score_recordings(recordings, transcriber, tempo)
+
+    return evaluation
+
+
 def write_report(
     evaluation: ExperimentEvaluation,
     config: TrainingConfig,
@@ -120,6 +151,7 @@ def write_report(
     checkpoint: str | Path,
     device: str,
     artifacts_dir: str | Path,
+    manifest: Manifest | None = None,
 ) -> tuple[Path, Path]:
     """Write `report.json` and `report.md` into `artifacts_dir`.
 
@@ -186,7 +218,15 @@ def write_report(
     return write_report_data(
         report,
         artifacts,
-        provenance={"split": split, "checkpoint": str(checkpoint)},
+        provenance={
+            "split": split,
+            "checkpoint": str(checkpoint),
+            **(
+                {}
+                if manifest is None
+                else {"manifest": manifest.to_dict()}
+            ),
+        },
     )
 
 

@@ -209,10 +209,19 @@ config.
 
 The evaluator also draws a seeded random sample from the requested
 split. `--seed` defaults to `validation.seed` in the checkpoint config.
-This is not the same sample as the human baseline's seeded subset: the
-human baseline uses `random.sample` over a materialized split, while the
-evaluator streams through the reservoir sampler. Compare the approaches
-on the full test split instead.
+That sample is not the finalized human evaluation subset. To score the
+exact human-baseline recordings, pass its manifest instead of a split:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.evaluate \
+  --checkpoint artifacts/logmel-cnn-tuning-20261203-233435/final/best.pt \
+  --manifest experiments/human_baseline/artifacts/manifest.json
+```
+
+Manifest mode verifies every WAV and reference hash, transcribes the
+recorded audio rather than re-synthesizing it, and writes the manifest
+provenance into the report. The same flag works for
+`experiments.deep_learning.basic_pitch.evaluate`.
 
 ## Layout
 
