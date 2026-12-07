@@ -25,28 +25,6 @@
   },
   "examples": [
     {
-      "id": "20952-piano",
-      "index": 20952,
-      "instrument": "piano",
-      "program": 0,
-      "wav": "wav/20952-piano.wav",
-      "reference": "reference/20952-piano.txt",
-      "wav_sha256": "4fd9660ebf98b24b0563fb2b7a94351701a76ad1217e0050598ac4c4ec06faa6",
-      "reference_sha256": "bde8180849f1bdebadde34d93d8aa247942c56b9d6e7031aeddc54019beafb1f",
-      "num_notes": 32
-    },
-    {
-      "id": "3648-acoustic_guitar",
-      "index": 3648,
-      "instrument": "acoustic_guitar",
-      "program": 25,
-      "wav": "wav/3648-acoustic_guitar.wav",
-      "reference": "reference/3648-acoustic_guitar.txt",
-      "wav_sha256": "72bc5255a322be0eee3930e1c6ea816d5ef0358bbe568bd44633b8321e3384e4",
-      "reference_sha256": "e96d93ea05cec1ee6d786da90ddb8f0cd59d552b895f675eed9ed9e35597db1c",
-      "num_notes": 48
-    },
-    {
       "id": "819-electric_guitar",
       "index": 819,
       "instrument": "electric_guitar",
@@ -56,17 +34,6 @@
       "wav_sha256": "12bacf54061583a63c21407884561f938cbdf080164a03cfe356b1cc74d61751",
       "reference_sha256": "e3118921964d2157318420f445b464a6057257e00d1e1330920072070c4ab50c",
       "num_notes": 32
-    },
-    {
-      "id": "9012-violin",
-      "index": 9012,
-      "instrument": "violin",
-      "program": 40,
-      "wav": "wav/9012-violin.wav",
-      "reference": "reference/9012-violin.txt",
-      "wav_sha256": "ff01fe9e2d5c8d443385e58258feb1bb6718c793ab864d95c4b0179ee9d810f5",
-      "reference_sha256": "c331740cca3a39bebf205aadad74e30d94cf881e131e73b34c1bdbecb69c7328",
-      "num_notes": 16
     },
     {
       "id": "8024-piano",
@@ -80,28 +47,6 @@
       "num_notes": 32
     },
     {
-      "id": "7314-acoustic_guitar",
-      "index": 7314,
-      "instrument": "acoustic_guitar",
-      "program": 25,
-      "wav": "wav/7314-acoustic_guitar.wav",
-      "reference": "reference/7314-acoustic_guitar.txt",
-      "wav_sha256": "3d8acca16c050f529805a6b0846e329a823de0555ab7803e86e3d334d8ec5281",
-      "reference_sha256": "dcd8aa0ad68835a4a0c9e204ac7d0d8e7770ae3d3e48755298e4f93a878bb6f4",
-      "num_notes": 25
-    },
-    {
-      "id": "4572-electric_guitar",
-      "index": 4572,
-      "instrument": "electric_guitar",
-      "program": 27,
-      "wav": "wav/4572-electric_guitar.wav",
-      "reference": "reference/4572-electric_guitar.txt",
-      "wav_sha256": "8e49b39cd73769f6eb1172040189da1b142edc90c928099bd9f11e58c9fac85c",
-      "reference_sha256": "9c10cb28f6ed77222a52abc2997754fd7693bdec14a04da5e61e16285e65b129",
-      "num_notes": 33
-    },
-    {
       "id": "3358-violin",
       "index": 3358,
       "instrument": "violin",
@@ -111,39 +56,6 @@
       "wav_sha256": "dc32149a805e6c2f97c57bd127188bddc3b3465668206c3e41c4889d46b869e8",
       "reference_sha256": "066652c546fcc9b0611d49b1b828f6f3b25d7c7d5a27fe0cf33d177afec60c58",
       "num_notes": 13
-    },
-    {
-      "id": "17870-piano",
-      "index": 17870,
-      "instrument": "piano",
-      "program": 0,
-      "wav": "wav/17870-piano.wav",
-      "reference": "reference/17870-piano.txt",
-      "wav_sha256": "5a12295eddf3985e42c36051930fc37c872d0a957347f8d91f0e10a85808b2e1",
-      "reference_sha256": "e0ed65d92b6c8c396c32d51a7ad7cd70c8a28ee0e4e666d2bc62e6c22a2ab991",
-      "num_notes": 28
-    },
-    {
-      "id": "2848-acoustic_guitar",
-      "index": 2848,
-      "instrument": "acoustic_guitar",
-      "program": 25,
-      "wav": "wav/2848-acoustic_guitar.wav",
-      "reference": "reference/2848-acoustic_guitar.txt",
-      "wav_sha256": "406f2f9b5bce3bf81a96336e8043905743292d8cdcfb05b83c146140a0696454",
-      "reference_sha256": "7273676bd4742ac8d004d90f71f7c6a1998151dd2567c51b17a546585ccdae7b",
-      "num_notes": 51
-    },
-    {
-      "id": "19349-electric_guitar",
-      "index": 19349,
-      "instrument": "electric_guitar",
-      "program": 27,
-      "wav": "wav/19349-electric_guitar.wav",
-      "reference": "reference/19349-electric_guitar.txt",
-      "wav_sha256": "e9a66cb3b4948b66cd99f1fded9e05acdda0c5860ad4ad75132642197bbacf56",
-      "reference_sha256": "bb0a5c8aa82db1a45be060fea47f93d6d5180b29ad1bdbb012507750f63b6028",
-      "num_notes": 15
     },
     {
       "id": "13825-violin",
@@ -223,17 +135,6 @@
       "num_notes": 20
     },
     {
-      "id": "19726-electric_guitar",
-      "index": 19726,
-      "instrument": "electric_guitar",
-      "program": 27,
-      "wav": "wav/19726-electric_guitar.wav",
-      "reference": "reference/19726-electric_guitar.txt",
-      "wav_sha256": "41be624ba676fb956857bdf480402df51565bcf0b0128e05cafe440ed48399ff",
-      "reference_sha256": "49f2b2b841094d7093043d5ad985c3cc544cd45bfbe7153a13ab91fda865b711",
-      "num_notes": 8
-    },
-    {
       "id": "869-violin",
       "index": 869,
       "instrument": "violin",
@@ -243,17 +144,6 @@
       "wav_sha256": "62d1b60ef1d2bb0aa00f2becad08f399d4ab220864338ac559dd42d5ddd50c6b",
       "reference_sha256": "a2afc6e95967b81b33fdec3153e5ee2a88549b838d35fad364dfda8f68ec6571",
       "num_notes": 18
-    },
-    {
-      "id": "18390-piano",
-      "index": 18390,
-      "instrument": "piano",
-      "program": 0,
-      "wav": "wav/18390-piano.wav",
-      "reference": "reference/18390-piano.txt",
-      "wav_sha256": "2aff6aad9ef8f77a0f547d9a32194904a8ebd859d0f2efd1f6a1915c459d00c1",
-      "reference_sha256": "8428e921ce72fd5638c85f547c9f65e76f11cdc37782ff5b413062518a2a4515",
-      "num_notes": 16
     },
     {
       "id": "6515-acoustic_guitar",
@@ -300,39 +190,6 @@
       "num_notes": 64
     },
     {
-      "id": "7223-acoustic_guitar",
-      "index": 7223,
-      "instrument": "acoustic_guitar",
-      "program": 25,
-      "wav": "wav/7223-acoustic_guitar.wav",
-      "reference": "reference/7223-acoustic_guitar.txt",
-      "wav_sha256": "276f0d13ad5033a8bec484f9869a683c41cbbf6cc706dc0ab3d3c968cffe7bba",
-      "reference_sha256": "d17c725b1bb1c6a966b10522ffdd306440ed726afbff38f6b43cf8acf3d589f8",
-      "num_notes": 19
-    },
-    {
-      "id": "14719-electric_guitar",
-      "index": 14719,
-      "instrument": "electric_guitar",
-      "program": 27,
-      "wav": "wav/14719-electric_guitar.wav",
-      "reference": "reference/14719-electric_guitar.txt",
-      "wav_sha256": "bdf723ced4d6ce2216029f1400c620146d3d9dce425eb9c11090ee1e2b3ed1bc",
-      "reference_sha256": "8b33b73fa3cad48b2b69aea5902075110929f59d72dfc745ce0f2936b4a5a3ba",
-      "num_notes": 29
-    },
-    {
-      "id": "19309-violin",
-      "index": 19309,
-      "instrument": "violin",
-      "program": 40,
-      "wav": "wav/19309-violin.wav",
-      "reference": "reference/19309-violin.txt",
-      "wav_sha256": "f5f45222015559df9fb21e1bc60f44dd7b25f400c31b273740cbb4be41f66649",
-      "reference_sha256": "a2c4eac21ddede09128760e91a5ddb6fab0bb4031a69cac0c5573b3b424c338e",
-      "num_notes": 16
-    },
-    {
       "id": "9115-piano",
       "index": 9115,
       "instrument": "piano",
@@ -355,50 +212,6 @@
       "num_notes": 19
     },
     {
-      "id": "5231-electric_guitar",
-      "index": 5231,
-      "instrument": "electric_guitar",
-      "program": 27,
-      "wav": "wav/5231-electric_guitar.wav",
-      "reference": "reference/5231-electric_guitar.txt",
-      "wav_sha256": "2313e9df1a00e47ebf271837ef602c68dbeb589f55b77dd3ccf1ea062d95b6ac",
-      "reference_sha256": "9960ac1d08e90cdbfa73ac64b8cf5a7877b7c773ee59604a6abec8b9c0e1eff6",
-      "num_notes": 20
-    },
-    {
-      "id": "13848-violin",
-      "index": 13848,
-      "instrument": "violin",
-      "program": 40,
-      "wav": "wav/13848-violin.wav",
-      "reference": "reference/13848-violin.txt",
-      "wav_sha256": "49572b185b7d8033c98227c476420f21e410c0672ad5c867ff813e570e3be0d0",
-      "reference_sha256": "b0d2f608838e47a8a9d579dd0b743c6d841c6cd539e57e92ddb9ab3a3ad9e5d9",
-      "num_notes": 39
-    },
-    {
-      "id": "11149-piano",
-      "index": 11149,
-      "instrument": "piano",
-      "program": 0,
-      "wav": "wav/11149-piano.wav",
-      "reference": "reference/11149-piano.txt",
-      "wav_sha256": "e815e68753ddd2846c75e5dc7635b1da08277e51803bdeed58cb793a88d4370a",
-      "reference_sha256": "e499c87da228de8a347837a14319474d57f290a42b3efab38be8e46f10542412",
-      "num_notes": 64
-    },
-    {
-      "id": "9105-acoustic_guitar",
-      "index": 9105,
-      "instrument": "acoustic_guitar",
-      "program": 25,
-      "wav": "wav/9105-acoustic_guitar.wav",
-      "reference": "reference/9105-acoustic_guitar.txt",
-      "wav_sha256": "980d14f4c0b435e55cbeb5f7d13ab5aedc092505a1dfda3714779825d375f973",
-      "reference_sha256": "cbe80c7a96a2d5ccc2bd98b4eef11bbc6b19d287152ccfe2e26eb4c5a89a2258",
-      "num_notes": 28
-    },
-    {
       "id": "5094-electric_guitar",
       "index": 5094,
       "instrument": "electric_guitar",
@@ -408,28 +221,6 @@
       "wav_sha256": "2510dec778c8aea859b1dbc070688caa668a0586b8a1974bc69ba0154b5acb3f",
       "reference_sha256": "b2a93f7051ac2a09c7684feda9788875c7935b74b33b2f6a878a9931a5ed7e9e",
       "num_notes": 27
-    },
-    {
-      "id": "7055-violin",
-      "index": 7055,
-      "instrument": "violin",
-      "program": 40,
-      "wav": "wav/7055-violin.wav",
-      "reference": "reference/7055-violin.txt",
-      "wav_sha256": "452f2bb9d3d3e5bc3803802048c57c8a7f1bf192ad47fb3f4ec3940959d1aeb1",
-      "reference_sha256": "203b2ab16678032913cefcae636776b332bd6b1d4cc4b0d656e95d262604aae6",
-      "num_notes": 28
-    },
-    {
-      "id": "11029-piano",
-      "index": 11029,
-      "instrument": "piano",
-      "program": 0,
-      "wav": "wav/11029-piano.wav",
-      "reference": "reference/11029-piano.txt",
-      "wav_sha256": "abe333d3a5647a59ce89db4e7b78656144a9d8c0a6807f66977cb1484489f687",
-      "reference_sha256": "b84532329a082f4478359a18ceb130faee53c7aeaa674380084fe5d4f2c01589",
-      "num_notes": 48
     },
     {
       "id": "3349-acoustic_guitar",
@@ -452,17 +243,6 @@
       "wav_sha256": "6ea6533a2f79e522da7e4f5310dfbfd375ac0e03f307437e0a61ed1766b4a1f8",
       "reference_sha256": "619749233f0c580a2a70a9012e6026b25b802d4db08350afc6c978931fb36007",
       "num_notes": 42
-    },
-    {
-      "id": "12449-violin",
-      "index": 12449,
-      "instrument": "violin",
-      "program": 40,
-      "wav": "wav/12449-violin.wav",
-      "reference": "reference/12449-violin.txt",
-      "wav_sha256": "2463d98eeed9254b02ecf161770d7bd6372f862bf0779d5b9e31f070972bc3ff",
-      "reference_sha256": "cf23e3c62aefe0e29744ac97fb5975952a0cd3dcc95f5aed43411e5f885c63da",
-      "num_notes": 48
     }
   ]
 }

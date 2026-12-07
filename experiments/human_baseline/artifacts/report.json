@@ -1,0 +1,559 @@
+{
+  "experiment": "human_baseline",
+  "soundfont_sha256": "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe",
+  "metadata": {
+    "git_commit": "0ff7b6ef184070dd4b1900b1857e02c2c7b2364c",
+    "python_version": "3.13.11",
+    "package_versions": {
+      "scribr": "0.1.0",
+      "mir_eval": "0.8.2"
+    },
+    "soundfont_path": null,
+    "tempo": 120.0,
+    "metric_options": {
+      "onset_tolerance": 0.05,
+      "pitch_tolerance": 50.0,
+      "offset_ratio": 0.2,
+      "offset_min_tolerance": 0.05
+    },
+    "num_examples": 20
+  },
+  "overall": {
+    "Precision": 0.8714335695479271,
+    "Recall": 0.8730687034091638,
+    "F-measure": 0.8722438295700357,
+    "Average_Overlap_Ratio": 1.0,
+    "Precision_no_offset": 0.9025011521702698,
+    "Recall_no_offset": 0.9041558938746439,
+    "F-measure_no_offset": 0.9033211190454168,
+    "Average_Overlap_Ratio_no_offset": 0.9830830390884735,
+    "Onset_Precision": 0.9923475992961286,
+    "Onset_Recall": 0.9940972222222222,
+    "Onset_F-measure": 0.993214575818047,
+    "Offset_Precision": 0.9647488347565746,
+    "Offset_Recall": 0.9664984576826681,
+    "Offset_F-measure": 0.9656158112784927
+  },
+  "per_instrument": {
+    "electric_guitar": {
+      "num_examples": 5,
+      "metrics": {
+        "Precision": 0.8896825396825397,
+        "Recall": 0.8896825396825397,
+        "F-measure": 0.8896825396825397,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9092592592592592,
+        "Recall_no_offset": 0.9092592592592592,
+        "F-measure_no_offset": 0.9092592592592592,
+        "Average_Overlap_Ratio_no_offset": 0.9858543417366947,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9730158730158729,
+        "Offset_Recall": 0.9730158730158729,
+        "Offset_F-measure": 0.9730158730158729
+      }
+    },
+    "piano": {
+      "num_examples": 5,
+      "metrics": {
+        "Precision": 0.8467200854700854,
+        "Recall": 0.8496527777777778,
+        "F-measure": 0.8481750645994832,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9015811965811966,
+        "Recall_no_offset": 0.904513888888889,
+        "F-measure_no_offset": 0.9030361757105944,
+        "Average_Overlap_Ratio_no_offset": 0.9682657952069716,
+        "Onset_Precision": 0.9969230769230769,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 0.9984496124031008,
+        "Offset_Precision": 0.9358119658119659,
+        "Offset_Recall": 0.9388888888888889,
+        "Offset_F-measure": 0.9373385012919897
+      }
+    },
+    "violin": {
+      "num_examples": 5,
+      "metrics": {
+        "Precision": 0.7952425842131724,
+        "Recall": 0.7988504273504274,
+        "F-measure": 0.7970286451722096,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.8145487682252389,
+        "Recall_no_offset": 0.8182350427350427,
+        "F-measure_no_offset": 0.8163736565964289,
+        "Average_Overlap_Ratio_no_offset": 0.9918085106382979,
+        "Onset_Precision": 0.972467320261438,
+        "Onset_Recall": 0.976388888888889,
+        "Onset_F-measure": 0.974408690869087,
+        "Offset_Precision": 0.9806938159879337,
+        "Offset_Recall": 0.9846153846153847,
+        "Offset_F-measure": 0.9826351865955825
+      }
+    },
+    "acoustic_guitar": {
+      "num_examples": 5,
+      "metrics": {
+        "Precision": 0.9540890688259107,
+        "Recall": 0.9540890688259107,
+        "F-measure": 0.9540890688259107,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9846153846153847,
+        "Recall_no_offset": 0.9846153846153847,
+        "F-measure_no_offset": 0.9846153846153847,
+        "Average_Overlap_Ratio_no_offset": 0.9864035087719298,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9694736842105263,
+        "Offset_Recall": 0.9694736842105263,
+        "Offset_F-measure": 0.9694736842105263
+      }
+    }
+  },
+  "examples": [
+    {
+      "id": "819-electric_guitar",
+      "instrument": "electric_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 1.0,
+        "Recall": 1.0,
+        "F-measure": 1.0,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "8024-piano",
+      "instrument": "piano",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.8125,
+        "Recall": 0.8125,
+        "F-measure": 0.8125,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.84375,
+        "Recall_no_offset": 0.84375,
+        "F-measure_no_offset": 0.84375,
+        "Average_Overlap_Ratio_no_offset": 0.9907407407407407,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.96875,
+        "Offset_Recall": 0.96875,
+        "Offset_F-measure": 0.96875
+      }
+    },
+    {
+      "id": "3358-violin",
+      "instrument": "violin",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.6923076923076923,
+        "Recall": 0.6923076923076923,
+        "F-measure": 0.6923076923076923,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.7692307692307693,
+        "Recall_no_offset": 0.7692307692307693,
+        "F-measure_no_offset": 0.7692307692307693,
+        "Average_Overlap_Ratio_no_offset": 0.975,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9230769230769231,
+        "Offset_Recall": 0.9230769230769231,
+        "Offset_F-measure": 0.9230769230769231
+      }
+    },
+    {
+      "id": "13825-violin",
+      "instrument": "violin",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9019607843137255,
+        "Recall": 0.92,
+        "F-measure": 0.9108910891089109,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9215686274509803,
+        "Recall_no_offset": 0.94,
+        "F-measure_no_offset": 0.9306930693069307,
+        "Average_Overlap_Ratio_no_offset": 0.9840425531914894,
+        "Onset_Precision": 0.9803921568627451,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 0.99009900990099,
+        "Offset_Precision": 0.9803921568627451,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 0.99009900990099
+      }
+    },
+    {
+      "id": "1041-piano",
+      "instrument": "piano",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.8888888888888888,
+        "Recall": 0.8888888888888888,
+        "F-measure": 0.8888888888888888,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9444444444444444,
+        "Recall_no_offset": 0.9444444444444444,
+        "F-measure_no_offset": 0.9444444444444444,
+        "Average_Overlap_Ratio_no_offset": 0.9705882352941176,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9444444444444444,
+        "Offset_Recall": 0.9444444444444444,
+        "Offset_F-measure": 0.9444444444444444
+      }
+    },
+    {
+      "id": "976-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 1.0,
+        "Recall": 1.0,
+        "F-measure": 1.0,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "3070-electric_guitar",
+      "instrument": "electric_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 1.0,
+        "Recall": 1.0,
+        "F-measure": 1.0,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "7164-violin",
+      "instrument": "violin",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.5,
+        "Recall": 0.5,
+        "F-measure": 0.5,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.5,
+        "Recall_no_offset": 0.5,
+        "F-measure_no_offset": 0.5,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "7623-piano",
+      "instrument": "piano",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 1.0,
+        "Recall": 1.0,
+        "F-measure": 1.0,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "16559-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9,
+        "Recall": 0.9,
+        "F-measure": 0.9,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 0.9583333333333334,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9,
+        "Offset_Recall": 0.9,
+        "Offset_F-measure": 0.9
+      }
+    },
+    {
+      "id": "869-violin",
+      "instrument": "violin",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9444444444444444,
+        "Recall": 0.9444444444444444,
+        "F-measure": 0.9444444444444444,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9444444444444444,
+        "Recall_no_offset": 0.9444444444444444,
+        "F-measure_no_offset": 0.9444444444444444,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 0.9444444444444444,
+        "Onset_Recall": 0.9444444444444444,
+        "Onset_F-measure": 0.9444444444444444,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "6515-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9230769230769231,
+        "Recall": 0.9230769230769231,
+        "F-measure": 0.9230769230769231,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9230769230769231,
+        "Recall_no_offset": 0.9230769230769231,
+        "F-measure_no_offset": 0.9230769230769231,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "21295-electric_guitar",
+      "instrument": "electric_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9166666666666666,
+        "Recall": 0.9166666666666666,
+        "F-measure": 0.9166666666666666,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9166666666666666,
+        "Recall_no_offset": 0.9166666666666666,
+        "F-measure_no_offset": 0.9166666666666666,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "17856-violin",
+      "instrument": "violin",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9375,
+        "Recall": 0.9375,
+        "F-measure": 0.9375,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9375,
+        "Recall_no_offset": 0.9375,
+        "F-measure_no_offset": 0.9375,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 0.9375,
+        "Onset_Recall": 0.9375,
+        "Onset_F-measure": 0.9375,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "13746-piano",
+      "instrument": "piano",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9384615384615385,
+        "Recall": 0.953125,
+        "F-measure": 0.9457364341085271,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.9384615384615385,
+        "Recall_no_offset": 0.953125,
+        "F-measure_no_offset": 0.9457364341085271,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 0.9846153846153847,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 0.9922480620155039,
+        "Offset_Precision": 0.9846153846153847,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 0.9922480620155039
+      }
+    },
+    {
+      "id": "9115-piano",
+      "instrument": "piano",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.59375,
+        "Recall": 0.59375,
+        "F-measure": 0.59375,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.78125,
+        "Recall_no_offset": 0.78125,
+        "F-measure_no_offset": 0.78125,
+        "Average_Overlap_Ratio_no_offset": 0.88,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.78125,
+        "Offset_Recall": 0.78125,
+        "Offset_F-measure": 0.78125
+      }
+    },
+    {
+      "id": "212-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9473684210526315,
+        "Recall": 0.9473684210526315,
+        "F-measure": 0.9473684210526315,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 0.9736842105263158,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9473684210526315,
+        "Offset_Recall": 0.9473684210526315,
+        "Offset_F-measure": 0.9473684210526315
+      }
+    },
+    {
+      "id": "5094-electric_guitar",
+      "instrument": "electric_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.5555555555555556,
+        "Recall": 0.5555555555555556,
+        "F-measure": 0.5555555555555556,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 0.6296296296296297,
+        "Recall_no_offset": 0.6296296296296297,
+        "F-measure_no_offset": 0.6296296296296297,
+        "Average_Overlap_Ratio_no_offset": 0.9411764705882353,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.8888888888888888,
+        "Offset_Recall": 0.8888888888888888,
+        "Offset_F-measure": 0.8888888888888888
+      }
+    },
+    {
+      "id": "3349-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 1.0,
+        "Recall": 1.0,
+        "F-measure": 1.0,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 1.0,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 1.0,
+        "Offset_Recall": 1.0,
+        "Offset_F-measure": 1.0
+      }
+    },
+    {
+      "id": "3039-electric_guitar",
+      "instrument": "electric_guitar",
+      "off_grid_onsets": 0,
+      "off_grid_offsets": 0,
+      "metrics": {
+        "Precision": 0.9761904761904762,
+        "Recall": 0.9761904761904762,
+        "F-measure": 0.9761904761904762,
+        "Average_Overlap_Ratio": 1.0,
+        "Precision_no_offset": 1.0,
+        "Recall_no_offset": 1.0,
+        "F-measure_no_offset": 1.0,
+        "Average_Overlap_Ratio_no_offset": 0.9880952380952381,
+        "Onset_Precision": 1.0,
+        "Onset_Recall": 1.0,
+        "Onset_F-measure": 1.0,
+        "Offset_Precision": 0.9761904761904762,
+        "Offset_Recall": 0.9761904761904762,
+        "Offset_F-measure": 0.9761904761904762
+      }
+    }
+  ],
+  "missing": [],
+  "parse_errors": []
+}
