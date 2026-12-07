@@ -420,6 +420,10 @@ class BasicPitchPitchSequenceCNN(nn.Module):
         super().__init__()
         self.frontend = BasicPitchFrontend()
         self.trunk = BasicPitchTrunk(pretrained=pretrained)
+        self.frequency = nn.Sequential(
+            nn.Conv2d(32, 32, kernel_size=(1, NUM_PITCH_CLASSES)),
+            nn.ReLU(),
+        )
         self.temporal = nn.Sequential(
             nn.Conv1d(32, 32, kernel_size=5, padding=2),
             nn.ReLU(),
@@ -432,7 +436,7 @@ class BasicPitchPitchSequenceCNN(nn.Module):
     def forward(self, features: Tensor) -> Tensor:
         stack = self.frontend(features)                # (N, 8, 264, frames)
         hidden = self.trunk(stack.transpose(2, 3))     # (N, 32, frames, 88)
-        hidden = hidden.mean(dim=-1)                   # pool pitch bins
+        hidden = self.frequency(hidden).squeeze(-1)    # (N, 32, frames)
         hidden = self.temporal(hidden)
         hidden = F.interpolate(
             hidden, size=steps, mode="linear", align_corners=False
@@ -440,9 +444,13 @@ class BasicPitchPitchSequenceCNN(nn.Module):
         return self.classifier(hidden.transpose(1, 2))
 ```
 
-Pooling the 88-bin pitch axis before classification mirrors
-`PitchSequenceCNN`, which also means over its frequency axis. The first
-variant should keep that for comparability.
+Keeping the 88-bin pitch axis is required. An earlier variant averaged
+over it to mirror `PitchSequenceCNN`, which also means over its
+frequency axis. That removed which semitone was active: the head learned
+`HOLD` and `NOTE_OFF` but never predicted a pitch, so every decode was
+empty and `F-measure_no_offset` stayed at zero. A learned weight per
+pitch bin keeps that information without the memory cost of flattening
+the whole channel-pitch map into the temporal convolution.
 
 Variants to try only after the baseline runs end to end:
 

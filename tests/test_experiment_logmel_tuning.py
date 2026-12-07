@@ -182,6 +182,10 @@ def test_run_tuning_writes_trial_table_and_chosen_config(
                 for instrument, value in per_instrument.items()
             },
         }
+        config.save(artifacts_dir / "config.json")
+        (artifacts_dir / "history.json").write_text(
+            json.dumps([record]), encoding="utf-8"
+        )
 
         return TrainingResult(
             run_name=str(kwargs["run_name"]),
@@ -239,6 +243,136 @@ def test_run_tuning_writes_trial_table_and_chosen_config(
     lines = result.trials_path.read_text(encoding="utf-8").splitlines()
     assert lines[0].startswith("stage,trial,class_weight_power")
     assert len(lines) == len(result.trials) + 1
+
+
+def test_run_tuning_resume_reuses_completed_trials(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_train(config: TrainingConfig, **kwargs: Any) -> TrainingResult:
+        artifacts_dir = Path(kwargs["artifacts_dir"])
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        checkpoint = artifacts_dir / "best.pt"
+        checkpoint.write_bytes(b"checkpoint")
+        score = float(config.optimization.class_weight_power)
+        record = {
+            "epoch": 1,
+            "metrics": {tune.PRIMARY_METRIC: score},
+            "per_instrument": {
+                instrument.value: {tune.PRIMARY_METRIC: score}
+                for instrument in config.evaluation_instruments
+            },
+        }
+        config.save(artifacts_dir / "config.json")
+        (artifacts_dir / "history.json").write_text(
+            json.dumps([record]), encoding="utf-8"
+        )
+
+        return TrainingResult(
+            run_name=str(kwargs["run_name"]),
+            artifacts_dir=artifacts_dir,
+            best_metric=score,
+            best_checkpoint=checkpoint,
+            history=(record,),
+        )
+
+    budgets = tune.TuningBudgets(
+        stage1=tune.TuningBudget(20, 4, 1),
+        stage2=tune.TuningBudget(40, 4, 1),
+        final=tune.TuningBudget(100, 8, 1),
+    )
+    artifacts_dir = tmp_path / "tuning"
+    monkeypatch.setattr(tune, "train", fake_train)
+
+    first = tune.run_tuning(
+        _config(),
+        artifacts_dir=artifacts_dir,
+        run_name="unit",
+        top_k=2,
+        budgets=budgets,
+        run_final=False,
+        evaluate_test=False,
+    )
+
+    def fail_train(config: TrainingConfig, **kwargs: Any) -> TrainingResult:
+        raise AssertionError("completed trials should be reused")
+
+    monkeypatch.setattr(tune, "train", fail_train)
+
+    second = tune.run_tuning(
+        _config(),
+        artifacts_dir=artifacts_dir,
+        run_name="unit",
+        top_k=2,
+        budgets=budgets,
+        run_final=False,
+        evaluate_test=False,
+        resume=True,
+    )
+
+    assert [trial.trial.name for trial in second.trials] == [
+        trial.trial.name for trial in first.trials
+    ]
+    assert second.chosen.trial.parameters == first.chosen.trial.parameters
+
+
+def test_run_tuning_can_skip_representation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trained_stages: list[str] = []
+
+    def fake_train(config: TrainingConfig, **kwargs: Any) -> TrainingResult:
+        artifacts_dir = Path(kwargs["artifacts_dir"])
+        trained_stages.append(artifacts_dir.parent.name)
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        checkpoint = artifacts_dir / "best.pt"
+        checkpoint.write_bytes(b"checkpoint")
+        score = 1.0
+        record = {
+            "epoch": 1,
+            "metrics": {tune.PRIMARY_METRIC: score},
+            "per_instrument": {
+                instrument.value: {tune.PRIMARY_METRIC: score}
+                for instrument in config.evaluation_instruments
+            },
+        }
+        config.save(artifacts_dir / "config.json")
+        (artifacts_dir / "history.json").write_text(
+            json.dumps([record]), encoding="utf-8"
+        )
+
+        return TrainingResult(
+            run_name=str(kwargs["run_name"]),
+            artifacts_dir=artifacts_dir,
+            best_metric=score,
+            best_checkpoint=checkpoint,
+            history=(record,),
+        )
+
+    monkeypatch.setattr(tune, "train", fake_train)
+    budgets = tune.TuningBudgets(
+        stage1=tune.TuningBudget(20, 4, 1),
+        stage2=tune.TuningBudget(40, 4, 1),
+        final=tune.TuningBudget(100, 8, 1),
+    )
+
+    result = tune.run_tuning(
+        _config(),
+        artifacts_dir=tmp_path / "tuning",
+        run_name="unit",
+        top_k=1,
+        budgets=budgets,
+        run_final=False,
+        evaluate_test=False,
+        run_representation=False,
+    )
+
+    assert "representation" not in trained_stages
+    assert all(
+        trial.trial.stage != "representation" for trial in result.trials
+    )
+    assert result.chosen.trial.stage == "stage2"
 
 
 def test_run_tuning_requires_final_training_for_test_scoring() -> None:

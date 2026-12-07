@@ -67,6 +67,21 @@ optional. Times do not have to be aligned to the 0.25-beat grid. Scoring uses
 the times exactly as written and reports how many rows fall off the grid.
 Whitespace is ignored.
 
+### Final subset
+
+The final human evaluation uses 20 of the 40 materialized examples, with five
+examples per instrument. The final WAVs are in `artifacts/wav/`, the final
+transcriptions are in `transcriptions/`, and `timing.csv` contains only their
+timing rows. `artifacts/manifest.json` lists only these 20 examples; its
+config still records the original 40-example draw.
+
+The other 20 WAVs and transcriptions from the original subset are kept under
+`excluded/wav/` and `excluded/transcriptions/`. This includes the two
+acoustic-guitar examples dropped from the final subset,
+`2848-acoustic_guitar` and `3648-acoustic_guitar`. Their timing rows are in
+`excluded/timing.csv`. The reference note tables for all 40 examples remain in
+`artifacts/reference/`.
+
 Transcription uses GarageBand, which labels middle C as `C3`. The note
 tables use scientific pitch notation to match Scribr's note tables, so they
 are one octave above the labels GarageBand displays. Scoring uses the pitches
@@ -109,8 +124,6 @@ Columns:
 
 * `id`: example ID exactly as it appears in `transcriptions/` and the
   manifest (for example `1041-piano`).
-* `datetime`: date and time the transcription was started, in
-  `YYYY-MM-DD HH:MM` format.
 * `duration_seconds`: how long the transcription took, recorded in seconds.
   Second-level precision is sufficient; small differences from the actual
   elapsed time are not meaningful.
@@ -118,7 +131,7 @@ Columns:
 An example row:
 
 ```text
-1041-piano,2026-11-02 18:00,2520
+1041-piano,2520
 ```
 
 ## Score
@@ -132,11 +145,14 @@ uv run python -m experiments.human_baseline.evaluate --check
 `--check` prints the present, missing, and parse-error counts and exits 1 if
 anything is missing or unparseable. It does not score.
 
-Run the final evaluation when all 40 transcriptions exist:
+Run the final evaluation when all 20 final-subset transcriptions exist:
 
 ```bash
 uv run python -m experiments.human_baseline.evaluate
 ```
+
+The evaluator reads the final 20-example manifest by default. Pass
+`--manifest PATH` to score another materialized subset.
 
 It writes `artifacts/report.json` and `artifacts/report.md` with overall and
 per-instrument means, per-example metrics, off-grid counts, and environment
@@ -147,8 +163,26 @@ files instead of failing.
 
 ## Results
 
-The 40-example random subset has not been transcribed yet, so there is no
-current report. Run `--check` to see which note tables are outstanding.
+The final 20-example subset is fully transcribed. Its report is committed as
+`artifacts/report.json` and `artifacts/report.md`. Scores are unweighted means
+over examples, so each melody counts equally regardless of note count.
+
+| Metric | Score |
+| --- | --- |
+| `F-measure_no_offset` | 0.9033 |
+| `Precision_no_offset` | 0.9025 |
+| `Recall_no_offset` | 0.9042 |
+| `Onset_F-measure` | 0.9932 |
+| `F-measure` | 0.8722 |
+| `Offset_F-measure` | 0.9656 |
+
+| Instrument | N | `F-measure_no_offset` | `F-measure` |
+| --- | --- | --- | --- |
+| piano | 5 | 0.9030 | 0.8482 |
+| acoustic guitar | 5 | 0.9846 | 0.9541 |
+| electric guitar | 5 | 0.9093 | 0.8897 |
+| violin | 5 | 0.8164 | 0.7970 |
+| All | 20 | 0.9033 | 0.8722 |
 
 ### Pilot results (superseded)
 

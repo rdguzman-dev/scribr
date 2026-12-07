@@ -38,9 +38,16 @@ def main() -> None:
         action="store_true",
         help="score the transcriptions that exist and list the rest",
     )
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=_ARTIFACTS_DIR / "manifest.json",
+        help="manifest for the subset to score",
+    )
     args = parser.parse_args()
 
-    manifest = Manifest.load(_ARTIFACTS_DIR / "manifest.json")
+    manifest = Manifest.load(args.manifest)
+    artifacts_dir = args.manifest.parent
     predictions = load_text_predictions(manifest, _TRANSCRIPTIONS_DIR)
 
     if args.check:
@@ -68,7 +75,7 @@ def main() -> None:
             continue
 
         reference = melody_from_text(
-            (_ARTIFACTS_DIR / example.reference).read_text(encoding="utf-8")
+            (artifacts_dir / example.reference).read_text(encoding="utf-8")
         )
         items.append(
             (example.id, reference, estimate, example.instrument.value)
@@ -84,7 +91,7 @@ def main() -> None:
     )
 
     json_path, markdown_path = write_report(
-        manifest, evaluation, predictions, _ARTIFACTS_DIR
+        manifest, evaluation, predictions, artifacts_dir
     )
 
     print(

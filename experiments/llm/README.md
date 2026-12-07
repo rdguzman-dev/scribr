@@ -326,10 +326,37 @@ experiments/llm/config.json` and a separate `--artifacts-dir` for test inputs.
 
 ## Human evaluation subset
 
-The LLM run on the updated 40-example human baseline subset is published under
-[`results/human_baseline`](results/human_baseline/README.md). That bundle keeps
-the predictions, raw answer records, and reports together outside the ignored
-artifacts tree. Its README records the exact manifest and frozen method.
+The finalized human evaluation subset has 20 examples, five per instrument. Use
+the committed WAVs and references directly, and raise the default four-example
+cap to cover the whole manifest:
+
+```bash
+uv run --env-file .env python -m experiments.llm.evaluate \
+  --manifest experiments/human_baseline/artifacts/manifest.json \
+  --max-examples 20
+```
+
+Add provider, model, run, and cache options as needed. The earlier 40-example
+LLM run is preserved under
+[`results/human_baseline`](results/human_baseline/README.md); it predates the
+final subset. That bundle keeps the predictions, raw answer records, and
+reports together outside the ignored artifacts tree.
+
+When a saved run already covers the final subset, re-score its predictions
+without calling the provider:
+
+```bash
+uv run python -m experiments.llm.rescore \
+  --run experiments/llm/results/human_baseline/runs/v0/qwen-v0-20261204 \
+  --manifest experiments/human_baseline/artifacts/manifest.json \
+  --output-dir experiments/llm/results/human_baseline_20
+```
+
+`rescore.py` reads the saved `predictions/` and `responses.json`, verifies the
+selected reference hashes, and writes filtered predictions plus new
+`report.json` and `report.md`. Saved failed or invalid answers remain empty
+predictions in the mean. It makes no API requests and does not modify the
+source run.
 
 ## Offline tests
 

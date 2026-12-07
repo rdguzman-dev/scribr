@@ -52,6 +52,7 @@ def build_parameter_groups(
         },
         {
             "params": [
+                *model.frequency.parameters(),
                 *model.temporal.parameters(),
                 *model.classifier.parameters(),
             ],

@@ -17,6 +17,7 @@ from typing import Any
 import torch
 from torch import nn
 
+from experiments.common.materialize import Manifest
 from experiments.common.tracking import (
     DEFAULT_TRACKING_URI,
     git_metadata,
@@ -24,11 +25,16 @@ from experiments.common.tracking import (
     log_metrics,
     start_run,
 )
+from experiments.common.transcription import load_recordings
 from scribr.data import SPLITS
 from scribr.deep_learning.common import FeatureExtractor
 
 from .data import default_synthesizer_factory, load_examples
-from .inference import run_evaluation, write_report
+from .inference import (
+    run_evaluation,
+    run_recordings_evaluation,
+    write_report,
+)
 from .spec import DataSpec, TrainingConfig
 from .training import (
     EXPERIMENT,
@@ -179,11 +185,16 @@ def evaluate_main(
         required=True,
         help="checkpoint written by train.py",
     )
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
         "--split",
         choices=SPLITS,
-        default="test",
-        help="dataset split to score",
+        help="dataset split to score; defaults to test",
+    )
+    source.add_argument(
+        "--manifest",
+        type=Path,
+        help="score the exact materialized audio in a manifest",
     )
     parser.add_argument(
         "--max-examples",
@@ -236,46 +247,62 @@ def evaluate_main(
     model = build_model(config.model, config.features)
     model.load_state_dict(payload["model_state_dict"])
 
-    sample_seed = (
-        args.seed if args.seed is not None else config.validation.seed
-    )
-    examples = load_examples(
-        DataSpec(
-            split=args.split,
-            max_examples=args.max_examples,
-            seed=sample_seed,
-            num_workers=args.num_workers,
-        ),
-        root=args.data_root,
-    )
-    factory = default_synthesizer_factory(config, args.soundfont)
+    manifest = None
 
-    evaluation = run_evaluation(
-        model,
-        features,
-        resolved_device,
-        examples,
-        config,
-        factory,
-        batch_size=args.batch_size,
-        num_workers=args.num_workers,
-    )
+    if args.manifest is not None:
+        manifest = Manifest.load(args.manifest)
+        split = manifest.experiment
+        evaluation = run_recordings_evaluation(
+            model,
+            features,
+            resolved_device,
+            load_recordings(manifest, args.manifest.parent),
+            tempo=manifest.config.synthesis.tempo,
+            training_tempo=config.synthesis.tempo,
+        )
+
+    else:
+        split = args.split or "test"
+        sample_seed = (
+            args.seed if args.seed is not None else config.validation.seed
+        )
+        examples = load_examples(
+            DataSpec(
+                split=split,
+                max_examples=args.max_examples,
+                seed=sample_seed,
+                num_workers=args.num_workers,
+            ),
+            root=args.data_root,
+        )
+        factory = default_synthesizer_factory(config, args.soundfont)
+        evaluation = run_evaluation(
+            model,
+            features,
+            resolved_device,
+            examples,
+            config,
+            factory,
+            batch_size=args.batch_size,
+            num_workers=args.num_workers,
+        )
 
     run_name = args.run_name or (
-        f"evaluate-{args.checkpoint.parent.name}-{args.split}"
+        f"evaluate-{args.checkpoint.parent.name}-{split}"
     )
     artifacts_dir = args.artifacts_dir or args.checkpoint.parent
     json_path, markdown_path = write_report(
         evaluation,
         config,
-        split=args.split,
+        split=split,
         checkpoint=args.checkpoint,
         device=str(resolved_device),
         artifacts_dir=artifacts_dir,
+        manifest=manifest,
     )
 
     tags = {
-        "split": args.split,
+        "split": split,
         "checkpoint": str(args.checkpoint),
         "device": str(resolved_device),
         **git_metadata(),
@@ -309,9 +336,14 @@ def evaluate_main(
 
     score = evaluation.metrics.get("F-measure_no_offset")
 
+    if manifest is None:
+        source_description = f"the {split} split"
+    else:
+        source_description = f"manifest {args.manifest}"
+
     print(
-        f"Evaluated {len(evaluation.per_example)} example(s) on the "
-        f"{args.split} split."
+        f"Evaluated {len(evaluation.per_example)} example(s) on "
+        f"{source_description}."
     )
 
     if score is not None:

@@ -346,7 +346,9 @@ evaluation limits, and offline tests. LLM prompt development uses immutable
 versions on the validation split, preserves each run, and compares saved
 outputs offline; see [`experiments/llm/PROMPTS.md`](experiments/llm/PROMPTS.md).
 
-The LLM results on the updated 40-example human evaluation subset are in
+The finalized human evaluation subset has 20 examples; the algorithmic, deep
+learning, and LLM evaluators all accept its manifest. The earlier LLM results
+on the superseded 40-example subset are preserved in
 [`experiments/llm/results/human_baseline`](experiments/llm/results/human_baseline/README.md).
 
 Each approach implements `Transcriber`
