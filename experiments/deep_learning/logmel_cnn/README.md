@@ -141,6 +141,30 @@ instruments fixed. It raises `optimization.metric_examples` from 128 to
 frozen checkpoint unscored. `--test-examples` sets the one test sample
 size (default 512).
 
+To resume an interrupted run, pass `--resume` with the original
+`--run-name` (and `--artifacts-dir` if it was overridden). Completed
+trials are loaded from `config.json`, `history.json`, and `best.pt`.
+An interrupted trial starts over because checkpoints do not store
+optimizer state:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.tune \
+  --run-name logmel-cnn-tuning-20261203-233435 \
+  --resume
+```
+
+`--skip-representation` skips the representation ablation and trains the
+final model from the best completed optimizer trial. Combine it with
+`--resume` when the search has enough results and the final run is the
+remaining work:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.tune \
+  --run-name logmel-cnn-tuning-20261203-233435 \
+  --resume \
+  --skip-representation
+```
+
 The run writes the trial table and chosen config under
 `artifacts/<run name>/`:
 

@@ -30,7 +30,7 @@ from typing import Any
 
 import torch
 
-from experiments.common.json import write_json
+from experiments.common.json import read_json, write_json
 from experiments.common.markdown import markdown_table
 from experiments.common.tracking import (
     DEFAULT_TRACKING_URI,
@@ -506,6 +506,7 @@ def _run_trials(
     data_root: str | Path | None,
     device: str | None,
     synthesizer_factory: Callable[[Instrument], Synthesizer] | None,
+    resume: bool,
 ) -> tuple[TrialResult, ...]:
     results: list[TrialResult] = []
 
@@ -516,17 +517,34 @@ def _run_trials(
             validation_examples=budget.validation_examples,
             epochs=budget.epochs,
         )
-        result = _train_trial(
-            trial,
-            trial_config,
-            artifacts_dir=artifacts_dir / trial.stage / trial.name,
-            run_name=f"{run_name}-{trial.stage}-{trial.name}",
-            tracking_uri=tracking_uri,
-            soundfont_path=soundfont_path,
-            data_root=data_root,
-            device=device,
-            synthesizer_factory=synthesizer_factory,
+        trial_dir = artifacts_dir / trial.stage / trial.name
+        trial_run_name = f"{run_name}-{trial.stage}-{trial.name}"
+        result = (
+            _completed_trial(
+                trial,
+                trial_config,
+                artifacts_dir=trial_dir,
+                run_name=trial_run_name,
+            )
+            if resume
+            else None
         )
+
+        if result is None:
+            result = _train_trial(
+                trial,
+                trial_config,
+                artifacts_dir=trial_dir,
+                run_name=trial_run_name,
+                tracking_uri=tracking_uri,
+                soundfont_path=soundfont_path,
+                data_root=data_root,
+                device=device,
+                synthesizer_factory=synthesizer_factory,
+            )
+        else:
+            print(f"[{trial.stage}] {trial.name}: reused", flush=True)
+
         results.append(result)
         print(
             f"[{trial.stage}] {trial.name}: {result.score:.4f} "
@@ -535,6 +553,61 @@ def _run_trials(
         )
 
     return tuple(results)
+
+
+def _completed_trial(
+    trial: Trial,
+    config: TrainingConfig,
+    *,
+    artifacts_dir: Path,
+    run_name: str,
+) -> TrialResult | None:
+    """Load a finished trial, or return `None` when it needs training.
+
+    A trial counts as finished only when its config, history, and best
+    checkpoint all exist. Checkpoints do not store optimizer state, so
+    an interrupted trial is retrained from scratch rather than resumed
+    mid-epoch.
+    """
+    history_path = artifacts_dir / "history.json"
+    config_path = artifacts_dir / "config.json"
+    checkpoint = artifacts_dir / "best.pt"
+
+    if not (
+        history_path.is_file()
+        and config_path.is_file()
+        and checkpoint.is_file()
+    ):
+        return None
+
+    saved_config = TrainingConfig.load(config_path)
+
+    if saved_config != config:
+        raise ValueError(
+            f"cannot resume {trial.stage}/{trial.name}: saved config does "
+            "not match the current search"
+        )
+
+    record = _best_record(read_json(history_path))
+
+    if record is None:
+        return None
+
+    return TrialResult(
+        trial=trial,
+        run_name=run_name,
+        artifacts_dir=artifacts_dir,
+        checkpoint=checkpoint,
+        score=_finite_score(record["metrics"].get(PRIMARY_METRIC)),
+        best_epoch=int(record["epoch"]),
+        per_instrument={
+            instrument: _finite_score(metrics.get(PRIMARY_METRIC))
+            for instrument, metrics in record.get(
+                "per_instrument", {}
+            ).items()
+        },
+        config=config,
+    )
 
 
 def _train_trial(
@@ -561,7 +634,7 @@ def _train_trial(
         device=device,
         synthesizer_factory=synthesizer_factory,
     )
-    record = _best_record(training)
+    record = _best_record(training.history)
     score = (
         _finite_score(record["metrics"].get(PRIMARY_METRIC))
         if record is not None
@@ -591,12 +664,12 @@ def _train_trial(
 
 
 def _best_record(
-    training: TrainingResult,
+    history: Sequence[Mapping[str, Any]],
 ) -> Mapping[str, Any] | None:
     """Return the history record with the best mean validation score."""
     records = [
         record
-        for record in training.history
+        for record in history
         if PRIMARY_METRIC in record.get("metrics", {})
     ]
 
@@ -633,9 +706,11 @@ def run_tuning(
     test_examples: int = 512,
     run_final: bool = True,
     evaluate_test: bool = True,
+    run_representation: bool = True,
     synthesizer_factory: Callable[[Instrument], Synthesizer] | None = None,
     budgets: TuningBudgets | None = None,
     baseline: Mapping[str, Any] | None = None,
+    resume: bool = False,
 ) -> TuningResult:
     """Run the two-stage search, final training, and test evaluation.
 
@@ -659,12 +734,18 @@ def run_tuning(
             search stops after the representation ablation.
         evaluate_test: Score the frozen final checkpoint on the test
             split. Requires `run_final`.
+        run_representation: Run the representation ablation after the
+            optimizer search. Set to `False` to train the final model
+            from the best completed search trial.
         synthesizer_factory: Per-instrument synthesizer factory, for
             tests.
         budgets: Search and final budgets. Defaults to the protocol
             sizes.
         baseline: Piano-only comparison scores. Defaults to
             `PIANO_ONLY_BASELINE`.
+        resume: Reuse completed trial artifacts instead of retraining
+            them. An interrupted trial starts over because checkpoints
+            do not include optimizer state.
 
     Returns:
         The chosen trial, final run, test metrics, and output paths.
@@ -691,6 +772,7 @@ def run_tuning(
         data_root=data_root,
         device=device,
         synthesizer_factory=synthesizer_factory,
+        resume=resume,
     )
     trials.extend(stage1)
     promoted = _top_trials(stage1, count=top_k)
@@ -706,6 +788,7 @@ def run_tuning(
         data_root=data_root,
         device=device,
         synthesizer_factory=synthesizer_factory,
+        resume=resume,
     )
     trials.extend(optimizer)
     seen = {_parameter_key(result.trial.parameters) for result in optimizer}
@@ -722,6 +805,7 @@ def run_tuning(
         data_root=data_root,
         device=device,
         synthesizer_factory=synthesizer_factory,
+        resume=resume,
     )
     trials.extend(dropout)
     seen.update(_parameter_key(result.trial.parameters) for result in dropout)
@@ -738,6 +822,7 @@ def run_tuning(
         data_root=data_root,
         device=device,
         synthesizer_factory=synthesizer_factory,
+        resume=resume,
     )
     trials.extend(weight_decay)
     seen.update(
@@ -745,21 +830,25 @@ def run_tuning(
     )
     best = _best_trial((*optimizer, *dropout, *weight_decay))
 
-    representation = _run_trials(
-        _unique_trials(
-            _representation_trials(best.trial.parameters), seen
-        ),
-        config,
-        budget=budgets.stage2,
-        artifacts_dir=artifacts,
-        run_name=run_name,
-        tracking_uri=tracking_uri,
-        soundfont_path=soundfont_path,
-        data_root=data_root,
-        device=device,
-        synthesizer_factory=synthesizer_factory,
-    )
-    trials.extend(representation)
+    representation: tuple[TrialResult, ...] = ()
+
+    if run_representation:
+        representation = _run_trials(
+            _unique_trials(
+                _representation_trials(best.trial.parameters), seen
+            ),
+            config,
+            budget=budgets.stage2,
+            artifacts_dir=artifacts,
+            run_name=run_name,
+            tracking_uri=tracking_uri,
+            soundfont_path=soundfont_path,
+            data_root=data_root,
+            device=device,
+            synthesizer_factory=synthesizer_factory,
+            resume=resume,
+        )
+        trials.extend(representation)
 
     chosen = _best_trial(
         (*optimizer, *dropout, *weight_decay, *representation)
@@ -780,17 +869,33 @@ def run_tuning(
     scored_test_examples: int | None = None
 
     if run_final:
-        final = _train_trial(
-            Trial("final", "final", chosen.trial.parameters),
-            chosen_config,
-            artifacts_dir=artifacts / "final",
-            run_name=f"{run_name}-final",
-            tracking_uri=tracking_uri,
-            soundfont_path=soundfont_path,
-            data_root=data_root,
-            device=device,
-            synthesizer_factory=synthesizer_factory,
+        final_trial = Trial("final", "final", chosen.trial.parameters)
+        final = (
+            _completed_trial(
+                final_trial,
+                chosen_config,
+                artifacts_dir=artifacts / "final",
+                run_name=f"{run_name}-final",
+            )
+            if resume
+            else None
         )
+
+        if final is None:
+            final = _train_trial(
+                final_trial,
+                chosen_config,
+                artifacts_dir=artifacts / "final",
+                run_name=f"{run_name}-final",
+                tracking_uri=tracking_uri,
+                soundfont_path=soundfont_path,
+                data_root=data_root,
+                device=device,
+                synthesizer_factory=synthesizer_factory,
+            )
+        else:
+            print("[final] final: reused", flush=True)
+
         trials.append(final)
         print(
             f"[final] {final.score:.4f} (epoch {final.best_epoch})",
@@ -1368,9 +1473,25 @@ def main() -> None:
         help="stop after the search and write the chosen config",
     )
     parser.add_argument(
+        "--skip-representation",
+        action="store_true",
+        help=(
+            "skip the representation ablation and train the final model "
+            "from the completed search trials"
+        ),
+    )
+    parser.add_argument(
         "--skip-test",
         action="store_true",
         help="do not score the test split after the final run",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help=(
+            "reuse completed trials in --artifacts-dir; an interrupted "
+            "trial starts over"
+        ),
     )
     args = parser.parse_args()
 
@@ -1392,6 +1513,8 @@ def main() -> None:
         test_examples=args.test_examples,
         run_final=not args.skip_final,
         evaluate_test=not args.skip_test,
+        run_representation=not args.skip_representation,
+        resume=args.resume,
     )
     parameters = result.chosen.trial.parameters
 
