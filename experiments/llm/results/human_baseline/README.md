@@ -1,4 +1,8 @@
-# LLM evaluation on the human baseline subset
+# LLM evaluation on the 40-example human baseline subset
+
+This directory preserves the earlier 40-example run. The finalized human
+evaluation subset has 20 examples; this historical bundle is kept unchanged
+for provenance and does not describe the final subset.
 
 Completed on December 4, 2026: all 40 selected examples were attempted and
 included in the aggregate scores. The primary pitch-and-onset F1 is
@@ -30,15 +34,19 @@ All 40 source WAV/reference hashes, selected IDs, recorded prompts, and frozen
 settings were checked. The publishable files were also checked for configured
 API keys; none were present. No additional API calls were used for verification.
 
-This directory publishes the LLM results on the exact updated human evaluation
-subset, rather than the earlier four-example pilot or prompt-validation set.
-It is intentionally outside the ignored `experiments/llm/artifacts/` tree so
-the predictions, reports, and raw answer records can be committed together.
+This directory publishes the earlier LLM results on the 40-example human
+evaluation subset, rather than the earlier four-example pilot or
+prompt-validation set. It is intentionally outside the ignored
+`experiments/llm/artifacts/` tree so the predictions, reports, and raw answer
+records can be committed together.
 
 ## Inputs and frozen method
 
-- Source manifest: [human baseline manifest](../../../human_baseline/artifacts/manifest.json).
-- Manifest SHA-256: `1140bc9b80072b71383ac60e98982345153797271c1415a1484b23f31e3e7f52`.
+- Source manifest: the 40-example [human baseline manifest](../../../human_baseline/artifacts/manifest.json)
+  as it existed at commit `29ffd5b`; the live manifest now contains the final
+  20 examples.
+- Manifest SHA-256: `1140bc9b80072b71383ac60e98982345153797271c1415a1484b23f31e3e7f52`
+  (the 40-example manifest used by this run).
 - Source code commit: `29ffd5b97e12ff74c4249ea20500dc1213d262a7`.
 - Selection: all 40 manifest examples in order, 10 each for piano, acoustic
   guitar, electric guitar, and violin; test split, sample seed `42`.

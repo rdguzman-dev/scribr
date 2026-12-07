@@ -15,6 +15,7 @@ from google.genai import errors, types
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.spec import DatasetSpec, ExperimentSpec, SynthesisSpec
 from experiments.llm import evaluate as experiment
+from experiments.llm import rescore
 from scribr.llm import transcriber as implementation
 from scribr.representation import Melody, Note, melody_to_text
 from scribr.synthesis import Instrument
@@ -537,3 +538,33 @@ def test_default_evaluation_uses_a_separate_validation_input_root(
     assert materialize.call_args.args[1] == directory
     report = json.loads((_latest_run(directory) / "report.json").read_text())
     assert report["setup"]["dataset"]["split"] == "validation"
+
+
+def test_rescore_saved_run_uses_a_subset_without_new_requests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    manifest = _manifest(source)
+    _run(monkeypatch, source, output)
+    run = _latest_run(output)
+    calls = provider.models.generate_content.call_count
+    subset = replace(manifest, examples=manifest.examples[:3])
+    subset.save(source / "subset.json")
+    rescored = tmp_path / "rescored"
+
+    json_path, markdown_path = rescore.rescore_run(
+        run, subset, source, rescored
+    )
+
+    report = json.loads(json_path.read_text())
+    assert report["metadata"]["num_examples"] == 3
+    assert report["experiment"] == "llm_gemini"
+    assert report["llm"]["selected_ids"] == [
+        example.id for example in subset.examples
+    ]
+    assert report["llm"]["valid_count"] == 3
+    assert report["llm"]["invalid_count"] == 0
+    assert report["source"]["rescored_from"]
+    assert markdown_path.is_file()
+    assert len(list((rescored / "predictions").glob("*.txt"))) == 3
+    assert provider.models.generate_content.call_count == calls
