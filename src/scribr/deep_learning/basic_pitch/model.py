@@ -3,8 +3,8 @@
 The port keeps the pretrained CQT frontend and the contour trunk from
 Spotify's Basic Pitch, and drops its polyphonic output heads. The
 per-step 90-class head from `PitchSequenceCNN` is attached to the
-trunk's 32-channel feature instead, so monophony is structural rather
-than a post-processing assumption.
+trunk's channel-pitch map instead, with the pitch axis kept, so
+monophony is structural rather than a post-processing assumption.
 
 Everything here is a faithful reimplementation of the ICASSP 2022
 model. The ONNX export folds each BatchNorm into the preceding
@@ -31,7 +31,7 @@ from torch import Tensor, nn
 
 from ...representation import STEPS_PER_MELODY
 from ..common.features import fix_length
-from ..common.targets import NUM_CLASSES
+from ..common.targets import NUM_CLASSES, NUM_PITCH_CLASSES
 
 SAMPLE_RATE = 22_050
 HOP_LENGTH = 256
@@ -475,7 +475,10 @@ class BasicPitchPitchSequenceCNN(nn.Module):
 
     The CQT frontend runs in `SynthesizedMelodyDataset`, like the log-mel
     extractor does for `PitchSequenceCNN`. This model therefore takes the
-    harmonic stack `(batch, 8, 264, frames)` rather than raw audio.
+    harmonic stack `(batch, 8, 264, frames)` rather than raw audio. The
+    trunk's 88-bin semitone axis is collapsed by a learned weight per bin;
+    the axis is the pitch signal, so averaging over it would erase the
+    class.
 
     Args:
         steps: Number of dataset steps to predict.
@@ -510,6 +513,13 @@ class BasicPitchPitchSequenceCNN(nn.Module):
 
         self.steps = int(steps)
         self.trunk = BasicPitchTrunk(pretrained=pretrained)
+        # Pool the 88 pitch bins with a learned weight per bin. A plain mean
+        # removes which semitone is active, so the head can learn HOLD and
+        # NOTE_OFF but never a pitch.
+        self.frequency = nn.Sequential(
+            nn.Conv2d(32, 32, kernel_size=(1, NUM_PITCH_CLASSES)),
+            nn.ReLU(),
+        )
         self.temporal = nn.Sequential(
             nn.Conv1d(32, 32, kernel_size=5, padding=2),
             nn.ReLU(),
@@ -540,7 +550,7 @@ class BasicPitchPitchSequenceCNN(nn.Module):
             )
 
         hidden = self.trunk(features.transpose(2, 3))
-        hidden = hidden.mean(dim=-1)
+        hidden = self.frequency(hidden).squeeze(-1)
         hidden = self.temporal(hidden)
         hidden = F.interpolate(
             hidden,

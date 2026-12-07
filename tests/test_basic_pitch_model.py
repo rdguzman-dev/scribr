@@ -13,7 +13,7 @@ from scribr.deep_learning.basic_pitch import (
     BasicPitchTrunk,
     _load_weights,
 )
-from scribr.deep_learning.common import NUM_CLASSES
+from scribr.deep_learning.common import NUM_CLASSES, NUM_PITCH_CLASSES
 
 
 def tiny_model(**overrides) -> BasicPitchPitchSequenceCNN:
@@ -36,6 +36,13 @@ def test_forward_shape_from_harmonic_features() -> None:
     logits = model(features())
 
     assert logits.shape == (2, 8, NUM_CLASSES)
+
+
+def test_head_keeps_the_pitch_axis() -> None:
+    """The frequency layer must span the trunk's 88 pitch bins."""
+    model = tiny_model()
+
+    assert model.frequency[0].kernel_size == (1, NUM_PITCH_CLASSES)
 
 
 def test_gradients_reach_every_parameter() -> None:

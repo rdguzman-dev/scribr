@@ -43,7 +43,36 @@ every decode is empty after the smoke run, check that class weights are
 on and compare the first validation loss with the log-mel run. Two
 epochs is a short run for a randomly initialized head. If the smoke
 still stays all-`HOLD`, overfit 32 examples before starting the full
-run. That separates a slow start from a wiring problem.
+run. That separates a slow start from a wiring problem. Give the
+overfit enough epochs to move the head; with batch size 64 the default
+schedule takes one optimizer step per epoch, so a few dozen steps is
+not enough. Keep `history.json` from that run: the `val/pitch_token_accuracy`
+column must rise above zero. If it stays at zero while `val/loss`
+falls, the head is not receiving the pitch axis and the model wiring is
+wrong, not undertrained.
+
+## Tracking
+
+Every run logs to the `scribr-deep-learning` experiment in `mlflow.db`
+at the repository root. Start the UI from the repository root with the
+SQLite backend:
+
+```bash
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+Without `--backend-store-uri`, `mlflow ui` uses the `mlruns/` file store.
+The training runs live in `mlflow.db`, so the UI will show only the old
+file-store runs and none of the new metrics. Add `--port 5001` if port
+5000 is already in use.
+
+Each epoch logs `train/loss`, `train/loss_unweighted`,
+`train/token_accuracy`, `val/loss`, the pitch/hold/note-off token
+accuracies, the `mir_eval` suite as `val/<metric>`, and the
+per-instrument `val/<instrument>/F-measure_no_offset`. The run also
+stores `config.json` and `history.json` as artifacts. If the UI is
+unavailable, read `artifacts/<run name>/history.json` directly; it has
+the same per-epoch records.
 
 ## Full run
 
@@ -163,7 +192,12 @@ substring: the names are mangled and several layers share prefixes.
 inside `SynthesizedMelodyDataset` where the log-mel extractor runs for
 `logmel_cnn`. It returns `(8, 264, frames)` for one example, with time
 on the last axis. The model receives that tensor and transposes the
-frequency and time axes once before the trunk. The tempo path in
+frequency and time axes once before the trunk. The trunk returns a
+32-channel map on Basic Pitch's 88-bin semitone axis. The head collapses
+that axis with a learned weight per pitch bin before the temporal
+convolution. Keep the axis: a plain mean removes which semitone is
+active, and the head then learns only `HOLD` and `NOTE_OFF`. The tempo
+path in
 `DeepLearningTranscriber` therefore resamples the CQT time axis, not raw
 audio.
 
