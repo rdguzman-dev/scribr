@@ -94,6 +94,21 @@ def load_recordings(
         )
 
 
+def load_recording(
+    manifest: Manifest, artifacts_dir: Path, example_id: str
+) -> Recording:
+    """Return the recording for `example_id` from `manifest`.
+
+    Raises:
+        ValueError: If `example_id` is not in `manifest`.
+    """
+    for recording in load_recordings(manifest, artifacts_dir):
+        if recording.example_id == example_id:
+            return recording
+
+    raise ValueError(f"{example_id!r} is not in {artifacts_dir.parent}")
+
+
 def score_recordings(
     recordings: Iterable[Recording],
     transcriber: Transcriber,

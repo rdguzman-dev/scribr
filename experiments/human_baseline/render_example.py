@@ -25,12 +25,9 @@ import torchaudio
 from PIL import Image
 
 from experiments.common.materialize import Manifest
-from experiments.human_baseline.render_errors import (
-    _MANIFEST,
-    _load_recording,
-    _musicxml,
-    _render,
-)
+from experiments.common.transcription import load_recording
+from experiments.human_baseline.musicxml import musicxml, render
+from experiments.human_baseline.paths import DEFAULT_OUTPUT_DIR, MANIFEST
 from scribr.deep_learning.logmel_cnn import (
     DEFAULT_F_MAX,
     DEFAULT_F_MIN,
@@ -40,9 +37,6 @@ from scribr.deep_learning.logmel_cnn import (
     DEFAULT_SAMPLE_RATE,
     DEFAULT_TOP_DB,
 )
-
-_DIR = Path(__file__).resolve().parent
-_DEFAULT_OUTPUT = _DIR / "artifacts" / "error-overlays"
 
 
 def main() -> None:
@@ -55,19 +49,19 @@ def main() -> None:
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=_MANIFEST,
+        default=MANIFEST,
         help="materialized human-baseline manifest",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=_DEFAULT_OUTPUT,
+        default=DEFAULT_OUTPUT_DIR,
         help="directory for the generated images",
     )
     args = parser.parse_args()
 
     manifest = Manifest.load(args.manifest)
-    recording = _load_recording(
+    recording = load_recording(
         manifest, args.manifest.parent, args.example_id
     )
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -89,8 +83,8 @@ def main() -> None:
         spectrogram_path,
         example_id=args.example_id,
     )
-    _render(
-        _musicxml(
+    render(
+        musicxml(
             f"{args.example_id} - expected output",
             recording.reference,
             [],
