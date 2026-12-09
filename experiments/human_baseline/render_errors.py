@@ -20,13 +20,12 @@ from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
 
-import torch
 import verovio
 from mir_eval.transcription import match_notes
 
 from experiments.common.materialize import Manifest
 from experiments.common.transcription import Recording, load_recordings
-from experiments.deep_learning.common.spec import TrainingConfig
+from experiments.deep_learning.common.checkpoint import load_checkpoint
 from experiments.deep_learning.logmel_cnn.pipeline import (
     build_features,
     build_model,
@@ -246,13 +245,11 @@ def _transcribe(
         )
 
     if approach == "logmel":
-        payload = torch.load(
-            logmel_checkpoint, map_location="cpu", weights_only=True
+        config, features, model = load_checkpoint(
+            logmel_checkpoint,
+            build_features=build_features,
+            build_model=build_model,
         )
-        config = TrainingConfig.from_dict(payload["config"])
-        features = build_features(config.features)
-        model = build_model(config.model, config.features)
-        model.load_state_dict(payload["model_state_dict"])
         transcriber = DeepLearningTranscriber(
             model,
             features,

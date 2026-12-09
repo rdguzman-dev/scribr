@@ -8,14 +8,9 @@ overrides, and MLflow wiring stay in one place.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
-
-import torch
-from torch import nn
 
 from experiments.common.materialize import Manifest
 from experiments.common.tracking import (
@@ -27,8 +22,8 @@ from experiments.common.tracking import (
 )
 from experiments.common.transcription import load_recordings
 from scribr.data import SPLITS
-from scribr.deep_learning.common import FeatureExtractor
 
+from .checkpoint import BuildFeatures, BuildModel, load_checkpoint
 from .data import default_synthesizer_factory, load_examples
 from .inference import (
     run_evaluation,
@@ -42,9 +37,6 @@ from .training import (
     resolve_device,
     train,
 )
-
-BuildFeatures = Callable[[Mapping[str, Any]], FeatureExtractor]
-BuildModel = Callable[[Mapping[str, Any], Mapping[str, Any]], nn.Module]
 
 
 def train_main(
@@ -237,15 +229,12 @@ def evaluate_main(
     )
     args = parser.parse_args()
 
-    payload = torch.load(
-        args.checkpoint, map_location="cpu", weights_only=True
+    config, features, model = load_checkpoint(
+        args.checkpoint,
+        build_features=build_features,
+        build_model=build_model,
     )
-    config = TrainingConfig.from_dict(payload["config"])
     resolved_device = resolve_device(args.device or config.optimization.device)
-
-    features = build_features(config.features)
-    model = build_model(config.model, config.features)
-    model.load_state_dict(payload["model_state_dict"])
 
     manifest = None
 

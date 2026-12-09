@@ -28,8 +28,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import torch
-
 from experiments.common.json import read_json, write_json
 from experiments.common.markdown import markdown_table
 from experiments.common.tracking import (
@@ -40,6 +38,7 @@ from experiments.common.tracking import (
     log_params,
     start_run,
 )
+from experiments.deep_learning.common.checkpoint import load_checkpoint
 from experiments.deep_learning.common.data import (
     default_synthesizer_factory,
     load_examples,
@@ -956,16 +955,14 @@ def _evaluate_test(
     synthesizer_factory: Callable[[Instrument], Synthesizer] | None,
 ) -> tuple[dict[str, float], dict[str, float], Path]:
     """Score the frozen checkpoint on the test split once."""
-    payload = torch.load(
-        final.checkpoint, map_location="cpu", weights_only=True
+    frozen_config, features, model = load_checkpoint(
+        final.checkpoint,
+        build_features=build_features,
+        build_model=build_model,
     )
-    frozen_config = TrainingConfig.from_dict(payload["config"])
     resolved_device = resolve_device(
         device or frozen_config.optimization.device
     )
-    features = build_features(frozen_config.features)
-    model = build_model(frozen_config.model, frozen_config.features)
-    model.load_state_dict(payload["model_state_dict"])
     examples = load_examples(
         DataSpec(
             split="test",
