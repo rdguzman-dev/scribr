@@ -231,45 +231,14 @@ class LLMTranscriber:
         tempo: float,
         record: TranscriptionRecord,
     ) -> Melody:
-        waveform = np.asarray(audio)
-        if (
-            isinstance(sample_rate, bool)
-            or not isinstance(sample_rate, int)
-            or sample_rate < 1
-        ):
-            raise ValueError("sample_rate must be a positive integer")
-        if not math.isfinite(tempo) or tempo <= 0:
-            raise ValueError("tempo must be finite and positive")
-        wav = encode_wav(waveform, sample_rate)
-        if np.any(np.abs(waveform) > 1):
-            raise ValueError("audio must be in [-1, 1]")
-        limit = (
-            _MAX_QWEN_WAV_BYTES
-            if self.config.provider == "qwen"
-            else _MAX_WAV_BYTES
-        )
-        if len(wav) > limit:
-            raise ValueError(
-                "audio exceeds the provider's inline WAV limit; use shorter clips"
-            )
-        silent = not np.any(waveform)
-        time_origin = 0.0
-        if self.config.trim_leading_silence:
-            active = np.abs(waveform) > self.config.silence_threshold
-            if not np.any(active):
-                silent = True
-            else:
-                first_sample = int(np.argmax(active))
-                time_origin = first_sample / sample_rate * tempo / 60
-                waveform = waveform[first_sample:]
-                wav = encode_wav(waveform, sample_rate)
-        duration = waveform.size / sample_rate * tempo / 60
-        prompt = transcription_prompt(
-            tempo,
+        (
+            _waveform,
+            wav,
             duration,
-            version=self.config.prompt_version,
-            provider=self.config.provider,
-        )
+            time_origin,
+            prompt,
+            silent,
+        ) = self._prepare_request(audio, sample_rate, tempo)
         record.prompt = prompt
         if self.on_prompt is not None:
             self.on_prompt(prompt)
@@ -303,51 +272,11 @@ class LLMTranscriber:
             started = time.perf_counter()
             try:
                 self.api_calls += 1
-                if self.config.provider == "qwen":
-                    text = generate_note_table(
-                        client,
-                        self.config.model,
-                        prompt + repair,
-                        wav,
-                        max_output_tokens=self.config.max_output_tokens,
-                        timeout_seconds=self.config.timeout_seconds,
-                        record=request,
-                    )
-                else:
-                    response = client.models.generate_content(
-                        model=self.config.model,
-                        contents=[
-                            prompt + repair,
-                            types.Part.from_bytes(
-                                data=wav, mime_type="audio/wav"
-                            ),
-                        ],
-                        config=types.GenerateContentConfig(
-                            temperature=0,
-                            max_output_tokens=self.config.max_output_tokens,
-                            response_mime_type="text/plain",
-                        ),
-                    )
-                    content = (
-                        response.candidates[0].content
-                        if response.candidates
-                        else None
-                    )
-                    # Preserve answer text before checking completion or format.
-                    request.raw_response = (
-                        "".join(
-                            part.text or ""
-                            for part in (content.parts or [])
-                            if not part.thought
-                        )
-                        if content is not None
-                        else ""
-                    )
-                    usage = response.usage_metadata
-                    request.capture_usage(
-                        usage.prompt_token_count if usage is not None else None
-                    )
-                    text = self._response_text(response)
+                text, raw_response, prompt_tokens = self._request_text(
+                    client, prompt + repair, wav, request
+                )
+                request.raw_response = raw_response
+                request.capture_usage(prompt_tokens)
                 melody = parse_response(
                     text,
                     duration,
@@ -403,6 +332,105 @@ class LLMTranscriber:
             f"{failure} after {self.config.max_attempts} attempt(s)"
         )
 
+    def _prepare_request(
+        self,
+        audio: np.ndarray,
+        sample_rate: int,
+        tempo: float,
+    ) -> tuple[np.ndarray, bytes, float, float, str, bool]:
+        """Validate a clip and build its waveform, WAV payload, and prompt.
+
+        Returns:
+            A tuple of `waveform`, `wav`, `duration`, `time_origin`,
+            `prompt`, and `silent`.
+        """
+        waveform = np.asarray(audio)
+        if (
+            isinstance(sample_rate, bool)
+            or not isinstance(sample_rate, int)
+            or sample_rate < 1
+        ):
+            raise ValueError("sample_rate must be a positive integer")
+        if not math.isfinite(tempo) or tempo <= 0:
+            raise ValueError("tempo must be finite and positive")
+        wav = encode_wav(waveform, sample_rate)
+        if np.any(np.abs(waveform) > 1):
+            raise ValueError("audio must be in [-1, 1]")
+        limit = (
+            _MAX_QWEN_WAV_BYTES
+            if self.config.provider == "qwen"
+            else _MAX_WAV_BYTES
+        )
+        if len(wav) > limit:
+            raise ValueError(
+                "audio exceeds the provider's inline WAV limit; use shorter clips"
+            )
+        silent = not np.any(waveform)
+        time_origin = 0.0
+        if self.config.trim_leading_silence:
+            active = np.abs(waveform) > self.config.silence_threshold
+            if not np.any(active):
+                silent = True
+            else:
+                first_sample = int(np.argmax(active))
+                time_origin = first_sample / sample_rate * tempo / 60
+                waveform = waveform[first_sample:]
+                wav = encode_wav(waveform, sample_rate)
+        duration = waveform.size / sample_rate * tempo / 60
+        prompt = transcription_prompt(
+            tempo,
+            duration,
+            version=self.config.prompt_version,
+            provider=self.config.provider,
+        )
+        return waveform, wav, duration, time_origin, prompt, silent
+
+    def _request_text(
+        self,
+        client: genai.Client | httpx2.Client,
+        prompt: str,
+        wav: bytes,
+        record: RequestRecord,
+    ) -> tuple[str, str | None, int | None]:
+        """Run one provider attempt and return text plus usage evidence."""
+        if self.config.provider == "qwen":
+            text = generate_note_table(
+                client,
+                self.config.model,
+                prompt,
+                wav,
+                max_output_tokens=self.config.max_output_tokens,
+                timeout_seconds=self.config.timeout_seconds,
+                record=record,
+            )
+            return text, record.raw_response, record.prompt_tokens
+
+        response = client.models.generate_content(
+            model=self.config.model,
+            contents=[
+                prompt,
+                types.Part.from_bytes(data=wav, mime_type="audio/wav"),
+            ],
+            config=types.GenerateContentConfig(
+                temperature=0,
+                max_output_tokens=self.config.max_output_tokens,
+                response_mime_type="text/plain",
+            ),
+        )
+        raw_response, text = self._response_text(response)
+        record.raw_response = raw_response
+        usage = response.usage_metadata
+        record.capture_usage(
+            usage.prompt_token_count if usage is not None else None
+        )
+        if text is None:
+            raise ValueError(
+                "model response was blocked, absent, or truncated"
+            )
+        if not text.strip():
+            raise ValueError("model did not return a note table")
+        return text, raw_response, record.prompt_tokens
+
     def _get_client(self) -> genai.Client | httpx2.Client:
         if self._client is None:
             if self.config.provider == "qwen":
@@ -451,23 +479,22 @@ class LLMTranscriber:
         self._last_request = time.monotonic()
 
     @staticmethod
-    def _response_text(response: types.GenerateContentResponse) -> str:
+    def _response_text(
+        response: types.GenerateContentResponse,
+    ) -> tuple[str, str | None]:
+        """Return Gemini's raw answer text and its completed text, if any."""
         candidates = response.candidates or []
+        content = candidates[0].content if candidates else None
+        parts = content.parts if content is not None else []
+        raw_text = "".join(
+            part.text or "" for part in parts or [] if not part.thought
+        )
         if (
             len(candidates) != 1
             or candidates[0].finish_reason != types.FinishReason.STOP
         ):
-            raise ValueError(
-                "model response was blocked, absent, or truncated"
-            )
-        content = candidates[0].content
-        parts = content.parts if content is not None else []
-        text = "".join(
-            part.text or "" for part in parts or [] if not part.thought
-        )
-        if not text.strip():
-            raise ValueError("model did not return a note table")
-        return text
+            return raw_text, None
+        return raw_text, raw_text
 
     def _cache_path(self, wav: bytes, prompt: str) -> Path | None:
         if self.cache_dir is None:
