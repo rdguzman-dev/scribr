@@ -5,10 +5,10 @@ import math
 from scribr.representation import (
     DATASET_MAX_PITCH,
     DATASET_MIN_PITCH,
-    STEPS_PER_QUARTER_NOTE,
     Melody,
     Note,
     melody_from_text,
+    quantize_melody,
 )
 
 from .prompts import transcription_prompt as transcription_prompt
@@ -81,14 +81,6 @@ def parse_response(
     if not quantize:
         return melody
 
-    steps = STEPS_PER_QUARTER_NOTE
-    last_step = math.floor((duration_beats + time_origin_beats + 1e-6) * steps)
-    notes = []
-    for note in melody:
-        onset = math.floor(note.onset * steps + 0.5)
-        offset = min(math.floor(note.offset * steps + 0.5), last_step)
-        # Rounding can collapse a short note; never invent a longer note.
-        if offset > onset:
-            notes.append(Note(note.pitch, onset / steps, offset / steps))
-
-    return Melody(tuple(notes))
+    return quantize_melody(
+        melody, duration_beats + time_origin_beats, tolerance=1e-6
+    )
