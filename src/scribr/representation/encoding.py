@@ -12,6 +12,7 @@ Each step contains one of the following tokens:
 A new pitch token implicitly ends any note that is currently sounding.
 """
 
+import math
 from collections.abc import Sequence
 
 from .melody import (
@@ -139,6 +140,42 @@ def is_on_step_grid(beat: float) -> bool:
     steps = beat * STEPS_PER_QUARTER_NOTE
 
     return abs(steps - round(steps)) <= _QUANTIZATION_TOLERANCE
+
+
+def quantize_melody(
+    melody: Melody,
+    max_beat: float,
+    tolerance: float = 0.0,
+) -> Melody:
+    """Snap note boundaries to the dataset's step grid.
+
+    Half-step ties round forward. Offsets are clamped to the last step
+    within `max_beat`, and notes that collapse onto a single step are
+    dropped.
+
+    Args:
+        melody: Melody whose note boundaries should be quantized.
+        max_beat: Maximum audio position in quarter-note beats.
+        tolerance: Slack added to `max_beat` before computing the last
+            step.
+
+    Returns:
+        A melody with every note boundary on the dataset's step grid.
+    """
+    steps = STEPS_PER_QUARTER_NOTE
+    last_step = math.floor((max_beat + tolerance) * steps)
+    notes: list[Note] = []
+
+    for note in melody:
+        onset_step = math.floor(note.onset * steps + 0.5)
+        offset_step = min(math.floor(note.offset * steps + 0.5), last_step)
+
+        if offset_step > onset_step:
+            notes.append(
+                Note(note.pitch, onset_step / steps, offset_step / steps)
+            )
+
+    return Melody(tuple(notes))
 
 
 def _step_to_beat(step: int) -> float:

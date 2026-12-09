@@ -10,9 +10,9 @@ import numpy as np
 from ..representation import (
     DATASET_MAX_PITCH,
     DATASET_MIN_PITCH,
-    STEPS_PER_QUARTER_NOTE,
     Melody,
     Note,
+    quantize_melody,
 )
 
 
@@ -332,7 +332,7 @@ class AlgorithmicTranscriber:
         )
 
         if config.quantize:
-            return _quantize_notes(melody, track.duration * tempo / 60)
+            return quantize_melody(melody, track.duration * tempo / 60)
 
         return melody
 
@@ -421,22 +421,6 @@ def _segment_notes(
     return Melody(tuple(notes))
 
 
-def _quantize_notes(melody: Melody, duration_beats: float) -> Melody:
-    steps = STEPS_PER_QUARTER_NOTE
-    last_step = math.floor(duration_beats * steps)
-    notes: list[Note] = []
-
-    for note in melody:
-        # Use one monotone rounding rule for both boundaries so adjacent
-        # notes stay non-overlapping. Half-grid ties round forward.
-        onset_step = math.floor(note.onset * steps + 0.5)
-        offset_step = min(math.floor(note.offset * steps + 0.5), last_step)
-
-        # A collapsed interval has no grid duration. Drop it rather than
-        # inventing a longer note that could overlap a neighboring attack.
-        if offset_step > onset_step:
-            notes.append(
-                Note(note.pitch, onset_step / steps, offset_step / steps)
-            )
-
-    return Melody(tuple(notes))
+# Keep the old private name for callers that imported the algorithmic
+# helper before the quantization rule moved to the representation package.
+_quantize_notes = quantize_melody
