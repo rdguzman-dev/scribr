@@ -1,7 +1,5 @@
 """Tests for mir_eval-based transcription evaluation."""
 
-from __future__ import annotations
-
 import numpy as np
 import pytest
 

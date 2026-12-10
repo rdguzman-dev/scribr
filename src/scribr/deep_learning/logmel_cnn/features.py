@@ -6,8 +6,6 @@ own, which removes the loudness difference between instruments when a
 model trained on one instrument is evaluated on another.
 """
 
-from __future__ import annotations
-
 import numpy as np
 import torch
 import torchaudio

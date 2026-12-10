@@ -1,7 +1,5 @@
 """Tests for local MLflow experiment tracking."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from mlflow.tracking import MlflowClient

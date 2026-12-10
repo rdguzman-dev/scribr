@@ -4,8 +4,6 @@ The tests are skipped unless `SCRIBR_BASIC_PITCH_ONNX` points at
 `nmp.onnx` from `basic-pitch==0.4.0`. The artifact is not committed.
 """
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 from typing import Any

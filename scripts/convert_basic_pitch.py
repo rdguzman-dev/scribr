@@ -18,8 +18,6 @@ uv run python -m scripts.convert_basic_pitch \
 ```
 """
 
-from __future__ import annotations
-
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass

@@ -6,8 +6,6 @@ instrument renders the same references, and the report keeps overall
 and per-instrument means plus the per-example rows.
 """
 
-from __future__ import annotations
-
 import platform
 import warnings
 from collections.abc import Callable, Iterable, Sequence

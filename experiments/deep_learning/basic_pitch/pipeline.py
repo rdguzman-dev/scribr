@@ -1,7 +1,5 @@
 """Feature and model construction for the Basic Pitch experiment."""
 
-from __future__ import annotations
-
 from typing import Any, Mapping
 
 from experiments.deep_learning.common.spec import OptimizationSpec

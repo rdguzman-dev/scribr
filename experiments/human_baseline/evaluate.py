@@ -1,7 +1,5 @@
 """Score the hand-written human baseline transcriptions."""
 
-from __future__ import annotations
-
 import argparse
 from pathlib import Path
 

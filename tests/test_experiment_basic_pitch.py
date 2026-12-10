@@ -1,7 +1,5 @@
 """Tests for the Basic Pitch experiment builders."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from experiments.deep_learning.basic_pitch.pipeline import (

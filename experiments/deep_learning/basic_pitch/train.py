@@ -7,8 +7,6 @@ validation slice, with the full `mir_eval` suite replayed on every
 evaluation instrument.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from experiments.deep_learning.common.cli import train_main

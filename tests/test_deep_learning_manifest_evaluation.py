@@ -1,7 +1,5 @@
 """Test checkpoint evaluation against a materialized manifest."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import sys

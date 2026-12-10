@@ -1,7 +1,5 @@
 """Load human note-table transcriptions for a materialized manifest."""
 
-from __future__ import annotations
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path

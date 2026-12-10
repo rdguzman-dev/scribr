@@ -5,8 +5,6 @@ feature and model builders into these functions, so the flags, config
 overrides, and MLflow wiring stay in one place.
 """
 
-from __future__ import annotations
-
 import argparse
 from dataclasses import replace
 from datetime import datetime, timezone

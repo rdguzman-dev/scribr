@@ -1,7 +1,5 @@
 """Tests for optional WAV export, reading files back with `wave`."""
 
-from __future__ import annotations
-
 import io
 import wave
 from pathlib import Path

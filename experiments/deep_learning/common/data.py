@@ -1,7 +1,5 @@
 """Dataset loading and synthesizer construction shared by experiments."""
 
-from __future__ import annotations
-
 import hashlib
 from collections.abc import Callable, Iterable, Sequence
 from functools import partial

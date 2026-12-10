@@ -1,7 +1,5 @@
 """Tests for the synthesis-on-demand training dataset."""
 
-from __future__ import annotations
-
 import numpy as np
 import pytest
 import torch

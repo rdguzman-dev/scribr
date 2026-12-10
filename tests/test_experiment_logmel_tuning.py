@@ -1,7 +1,5 @@
 """Tests for the log-mel CNN hyperparameter tuning experiment."""
 
-from __future__ import annotations
-
 import json
 from dataclasses import replace
 from pathlib import Path

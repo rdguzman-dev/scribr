@@ -1,7 +1,5 @@
 """Tests for the log-mel CNN experiment builders."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from experiments.deep_learning.common.spec import TrainingConfig

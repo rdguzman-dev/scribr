@@ -6,8 +6,6 @@ and decode the per-step class predictions with the dataset codec. The
 model only ever sees the training feature layout.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable, Sequence
 
 import numpy as np

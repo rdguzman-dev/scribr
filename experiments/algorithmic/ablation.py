@@ -12,8 +12,6 @@ uv run python -m experiments.algorithmic.ablation \
 ```
 """
 
-from __future__ import annotations
-
 import argparse
 import platform
 from collections.abc import Callable, Iterable, Mapping, Sequence

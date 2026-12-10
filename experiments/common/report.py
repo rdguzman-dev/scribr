@@ -1,7 +1,5 @@
 """Render an experiment evaluation as JSON and Markdown reports."""
 
-from __future__ import annotations
-
 import importlib.metadata
 import platform
 from collections.abc import Iterable, Mapping

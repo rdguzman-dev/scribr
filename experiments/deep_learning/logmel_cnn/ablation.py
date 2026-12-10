@@ -16,8 +16,6 @@ weight comparison: 1,024 training melodies and 128 validation melodies.
 Pass the full `config.json` sizes for a production comparison.
 """
 
-from __future__ import annotations
-
 import argparse
 import math
 from collections.abc import Callable, Mapping, Sequence

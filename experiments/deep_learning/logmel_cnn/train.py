@@ -7,8 +7,6 @@ evaluation instrument. Checkpoints and the epoch history are written to
 the run's artifacts directory and logged to MLflow.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from experiments.deep_learning.common.cli import train_main

@@ -1,7 +1,5 @@
 """Tests for pitch-sequence <-> Melody conversion semantics."""
 
-from __future__ import annotations
-
 import pytest
 
 from scribr.representation import is_on_step_grid

@@ -1,7 +1,5 @@
 """Tests for optional MIDI export, inspecting resulting events."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import mido
