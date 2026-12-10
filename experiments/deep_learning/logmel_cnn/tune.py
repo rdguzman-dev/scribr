@@ -759,84 +759,15 @@ def run_tuning(
     )
     trials: list[TrialResult] = []
 
-    stage1 = _run_trials(
-        stage_one_trials(config),
-        config,
-        budget=budgets.stage1,
-        artifacts_dir=artifacts,
-        run_name=run_name,
-        tracking_uri=tracking_uri,
-        soundfont_path=soundfont_path,
-        data_root=data_root,
-        device=device,
-        synthesizer_factory=synthesizer_factory,
-        resume=resume,
-    )
-    trials.extend(stage1)
-    promoted = _top_trials(stage1, count=top_k)
-
-    optimizer = _run_trials(
-        _optimizer_trials(promoted),
-        config,
-        budget=budgets.stage2,
-        artifacts_dir=artifacts,
-        run_name=run_name,
-        tracking_uri=tracking_uri,
-        soundfont_path=soundfont_path,
-        data_root=data_root,
-        device=device,
-        synthesizer_factory=synthesizer_factory,
-        resume=resume,
-    )
-    trials.extend(optimizer)
-    seen = {_parameter_key(result.trial.parameters) for result in optimizer}
-    best = _best_trial(optimizer)
-
-    dropout = _run_trials(
-        _unique_trials(_dropout_trials(best.trial.parameters), seen),
-        config,
-        budget=budgets.stage2,
-        artifacts_dir=artifacts,
-        run_name=run_name,
-        tracking_uri=tracking_uri,
-        soundfont_path=soundfont_path,
-        data_root=data_root,
-        device=device,
-        synthesizer_factory=synthesizer_factory,
-        resume=resume,
-    )
-    trials.extend(dropout)
-    seen.update(_parameter_key(result.trial.parameters) for result in dropout)
-    best = _best_trial((*optimizer, *dropout))
-
-    weight_decay = _run_trials(
-        _unique_trials(_weight_decay_trials(best.trial.parameters), seen),
-        config,
-        budget=budgets.stage2,
-        artifacts_dir=artifacts,
-        run_name=run_name,
-        tracking_uri=tracking_uri,
-        soundfont_path=soundfont_path,
-        data_root=data_root,
-        device=device,
-        synthesizer_factory=synthesizer_factory,
-        resume=resume,
-    )
-    trials.extend(weight_decay)
-    seen.update(
-        _parameter_key(result.trial.parameters) for result in weight_decay
-    )
-    best = _best_trial((*optimizer, *dropout, *weight_decay))
-
-    representation: tuple[TrialResult, ...] = ()
-
-    if run_representation:
-        representation = _run_trials(
-            _unique_trials(
-                _representation_trials(best.trial.parameters), seen
-            ),
+    def run_stage(
+        candidates: Sequence[Trial],
+        *,
+        budget: TuningBudget,
+    ) -> tuple[TrialResult, ...]:
+        results = _run_trials(
+            candidates,
             config,
-            budget=budgets.stage2,
+            budget=budget,
             artifacts_dir=artifacts,
             run_name=run_name,
             tracking_uri=tracking_uri,
@@ -846,11 +777,35 @@ def run_tuning(
             synthesizer_factory=synthesizer_factory,
             resume=resume,
         )
-        trials.extend(representation)
+        trials.extend(results)
+        return results
 
-    chosen = _best_trial(
-        (*optimizer, *dropout, *weight_decay, *representation)
-    )
+    stage1 = run_stage(stage_one_trials(config), budget=budgets.stage1)
+    promoted = _top_trials(stage1, count=top_k)
+
+    seen: set[tuple[Any, ...]] = set()
+    searched: list[TrialResult] = []
+
+    def run_search_stage(candidates: Sequence[Trial]) -> None:
+        results = run_stage(
+            _unique_trials(candidates, seen),
+            budget=budgets.stage2,
+        )
+        searched.extend(results)
+
+    run_search_stage(_optimizer_trials(promoted))
+    best = _best_trial(searched)
+
+    run_search_stage(_dropout_trials(best.trial.parameters))
+    best = _best_trial(searched)
+
+    run_search_stage(_weight_decay_trials(best.trial.parameters))
+    best = _best_trial(searched)
+
+    if run_representation:
+        run_search_stage(_representation_trials(best.trial.parameters))
+
+    chosen = _best_trial(searched)
     chosen_config = chosen.trial.parameters.apply(
         config,
         train_examples=budgets.final.train_examples,
