@@ -13,8 +13,8 @@ from mlflow.tracking import MlflowClient
 from optuna.samplers import RandomSampler
 
 from experiments.algorithmic import tune
-from experiments.algorithmic.evaluate import Recording
 from experiments.common.scoring import ExperimentEvaluation
+from experiments.common.transcription import Recording
 from scribr.algorithmic import AlgorithmicConfig, AlgorithmicTranscriber
 from scribr.representation import DATASET_MAX_PITCH, DATASET_MIN_PITCH, Melody
 

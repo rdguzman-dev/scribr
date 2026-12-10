@@ -50,7 +50,6 @@ from experiments.deep_learning.common.inference import (
 from experiments.deep_learning.common.spec import DataSpec, TrainingConfig
 from experiments.deep_learning.common.training import (
     EXPERIMENT,
-    TrainingResult,
     flatten_config,
     resolve_device,
     train,

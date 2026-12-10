@@ -48,10 +48,13 @@ from experiments.common.tracking import (
     log_params,
     start_run,
 )
+from experiments.common.transcription import (
+    Recording,
+    load_recordings,
+    score_recordings,
+)
 from scribr.algorithmic import AlgorithmicConfig, AlgorithmicTranscriber
 from scribr.representation import DATASET_MAX_PITCH, DATASET_MIN_PITCH
-
-from .evaluate import Recording, load_recordings, score_recordings
 
 _DIR = Path(__file__).resolve().parent
 _ARTIFACTS_DIR = _DIR / "artifacts"

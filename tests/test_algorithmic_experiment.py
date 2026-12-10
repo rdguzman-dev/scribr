@@ -13,6 +13,11 @@ from experiments.algorithmic import ablation
 from experiments.algorithmic import evaluate as experiment
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.spec import DatasetSpec, ExperimentSpec, SynthesisSpec
+from experiments.common.transcription import (
+    Recording,
+    load_recordings,
+    score_recordings,
+)
 from scribr.representation import Melody, Note, melody_to_text
 from scribr.synthesis import Instrument
 from scribr.wav import write_wav
@@ -50,7 +55,7 @@ def _manifest(tmp_path):
 def test_manifest_audio_is_verified_and_decoded(tmp_path):
     path, reference = _manifest(tmp_path)
     manifest = Manifest.load(path)
-    items = list(experiment.load_recordings(manifest, path.parent))
+    items = list(load_recordings(manifest, path.parent))
     assert len(items) == 1
     (recording,) = items
     assert (recording.example_id, recording.reference) == (
@@ -62,7 +67,7 @@ def test_manifest_audio_is_verified_and_decoded(tmp_path):
     assert recording.audio.shape == (22050,)
     (tmp_path / "reference.txt").write_text("C4, 0, 1\n")
     with pytest.raises(ValueError, match="hash mismatch"):
-        list(experiment.load_recordings(manifest, path.parent))
+        list(load_recordings(manifest, path.parent))
 
 
 def test_manifest_rejects_sample_rate_mismatch(tmp_path):
@@ -75,7 +80,7 @@ def test_manifest_rejects_sample_rate_mismatch(tmp_path):
     mismatched = replace(manifest, config=spec)
     mismatched.save(path)
     with pytest.raises(ValueError, match="sample rate"):
-        list(experiment.load_recordings(mismatched, path.parent))
+        list(load_recordings(mismatched, path.parent))
 
 
 def _stub_transcriber(reference, received=None):
@@ -126,7 +131,7 @@ def test_cli_writes_report_metrics_and_provenance(tmp_path, monkeypatch):
 def test_cli_scores_recordings_lazily(tmp_path, monkeypatch):
     path, reference = _manifest(tmp_path)
     received = []
-    real_score = experiment.score_recordings
+    real_score = score_recordings
 
     def spy_score(recordings, transcriber, tempo, *, verbose=False):
         received.append(recordings)
@@ -238,7 +243,7 @@ class _QuantizeAwareTranscriber:
 
 def _ablation_result():
     recordings = [
-        experiment.Recording(
+        Recording(
             example_id="000-piano",
             reference=Melody((Note(69, 0, 1),)),
             audio=np.zeros(1, dtype=np.float32),
