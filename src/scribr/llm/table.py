@@ -11,8 +11,6 @@ from scribr.representation import (
     quantize_melody,
 )
 
-from .prompts import transcription_prompt as transcription_prompt
-
 
 def parse_response(
     text: str,

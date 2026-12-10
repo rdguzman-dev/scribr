@@ -13,7 +13,6 @@ from experiments.common.predictions import TextPredictions
 from experiments.common.report import write_report
 from experiments.common.spec import ExperimentSpec
 from experiments.common.transcription import (
-    Recording,
     load_recordings,
     score_recordings,
 )

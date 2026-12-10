@@ -24,13 +24,16 @@ from typing import Any
 from experiments.common.json import read_json, write_json
 from experiments.common.markdown import display, format_score, markdown_table
 from experiments.common.materialize import Manifest, materialize
-from experiments.common.report import git_commit
 from experiments.common.scoring import ExperimentEvaluation
 from experiments.common.spec import ExperimentSpec
+from experiments.common.tracking import git_commit
+from experiments.common.transcription import (
+    Recording,
+    load_recordings,
+    score_recordings,
+)
 from scribr.algorithmic import AlgorithmicConfig, AlgorithmicTranscriber
 from scribr.transcription import Transcriber
-
-from .evaluate import Recording, load_recordings, score_recordings
 
 _DIR = Path(__file__).resolve().parent
 _ARTIFACTS_DIR = _DIR / "artifacts"

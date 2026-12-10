@@ -15,7 +15,8 @@ from google.genai import errors, types
 
 from scribr.llm import LLMConfig, LLMTranscriber, LLMTranscriptionError
 from scribr.llm import transcriber as implementation
-from scribr.llm.table import parse_response, transcription_prompt
+from scribr.llm.prompts import transcription_prompt
+from scribr.llm.table import parse_response
 from scribr.representation import Melody, Note
 from scribr.transcription import Transcriber
 from scribr.wav import encode_wav

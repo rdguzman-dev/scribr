@@ -11,8 +11,8 @@ from scribr.deep_learning.basic_pitch import (
     N_STACK_BINS,
     BasicPitchPitchSequenceCNN,
     BasicPitchTrunk,
-    _load_weights,
 )
+from scribr.deep_learning.basic_pitch.model import _load_weights
 from scribr.deep_learning.common import NUM_CLASSES, NUM_PITCH_CLASSES
 
 

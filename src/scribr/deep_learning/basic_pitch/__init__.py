@@ -9,7 +9,6 @@ from .model import (
     BasicPitchFrontend,
     BasicPitchPitchSequenceCNN,
     BasicPitchTrunk,
-    _load_weights,
 )
 
 __all__ = [
