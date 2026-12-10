@@ -5,8 +5,6 @@ extractor and model builders, and the loop owns the optimizer schedule,
 loss aggregation, validation, checkpointing, and MLflow logging.
 """
 
-from __future__ import annotations
-
 import math
 import time
 from collections.abc import Callable, Mapping, Sequence

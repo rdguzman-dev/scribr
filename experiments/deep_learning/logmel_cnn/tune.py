@@ -17,8 +17,6 @@ uv run python -m experiments.deep_learning.logmel_cnn.tune
 ```
 """
 
-from __future__ import annotations
-
 import argparse
 import csv
 import math

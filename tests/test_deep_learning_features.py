@@ -1,7 +1,5 @@
 """Tests for log-mel feature extraction."""
 
-from __future__ import annotations
-
 import numpy as np
 import pytest
 import torch

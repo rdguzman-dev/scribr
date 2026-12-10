@@ -1,7 +1,5 @@
 """Tests for the pitch-sequence CNN."""
 
-from __future__ import annotations
-
 import pytest
 import torch
 

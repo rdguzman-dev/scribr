@@ -1,7 +1,5 @@
 """Batch scoring of transcriptions against reference melodies."""
 
-from __future__ import annotations
-
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 

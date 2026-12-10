@@ -7,8 +7,6 @@ convolution, and a linear classifier. Attention, recurrence, and
 frame-level onset detection are left to later experiments.
 """
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 
 import torch.nn.functional as F

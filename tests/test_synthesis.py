@@ -5,8 +5,6 @@ integration test at the end is skipped unless `SCRIBR_SOUNDFONT` points
 at a real SoundFont and the system FluidSynth library is installed.
 """
 
-from __future__ import annotations
-
 import sys
 import types
 from pathlib import Path

@@ -12,7 +12,7 @@ onset/offset decoded from it is an exact multiple of `0.25` quarter-note
 beats.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 
 # Dataset timing: 4 steps per quarter note in 4/4 time.
@@ -101,7 +101,7 @@ class Melody:
     def __post_init__(self) -> None:
         object.__setattr__(self, "notes", tuple(self.notes))
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Note]:
         return iter(self.notes)
 
     def __len__(self) -> int:

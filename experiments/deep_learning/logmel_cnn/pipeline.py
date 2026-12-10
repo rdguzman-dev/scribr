@@ -1,7 +1,5 @@
 """Feature and model construction for the log-mel CNN experiment."""
 
-from __future__ import annotations
-
 from typing import Any, Mapping
 
 from scribr.deep_learning.logmel_cnn import LogMelSpectrogram, PitchSequenceCNN

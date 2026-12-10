@@ -7,8 +7,6 @@ checkpoint, then records the summary in a separate MLflow run tagged
 with the split.
 """
 
-from __future__ import annotations
-
 from experiments.deep_learning.common.cli import evaluate_main
 
 from .pipeline import build_features, build_model

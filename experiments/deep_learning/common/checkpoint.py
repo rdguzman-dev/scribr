@@ -1,7 +1,5 @@
 """Load a training checkpoint and rebuild its experiment components."""
 
-from __future__ import annotations
-
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any

@@ -1,7 +1,5 @@
 """Tests for the pitch-sequence class mapping."""
 
-from __future__ import annotations
-
 import pytest
 import torch
 

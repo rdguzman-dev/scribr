@@ -1,7 +1,5 @@
 """Tests for parsing the baseline text note format into a `Melody`."""
 
-from __future__ import annotations
-
 import pytest
 
 from scribr.representation.melody import Melody, Note

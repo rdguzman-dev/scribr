@@ -6,8 +6,6 @@ the expensive step, so the dataset is map-style: a `DataLoader` can
 shuffle it reproducibly and fan it out over workers.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable, Sequence
 
 import torch

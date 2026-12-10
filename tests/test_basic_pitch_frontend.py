@@ -1,7 +1,5 @@
 """Tests for the Basic Pitch harmonic CQT frontend."""
 
-from __future__ import annotations
-
 import numpy as np
 import pytest
 import torch

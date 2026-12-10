@@ -1,7 +1,5 @@
 """Tests for lazy split access and deterministic sampling."""
 
-from __future__ import annotations
-
 from pathlib import Path
 from types import SimpleNamespace
 

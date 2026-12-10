@@ -18,8 +18,6 @@ last axis, so the model transposes the frequency and time axes once
 before the trunk.
 """
 
-from __future__ import annotations
-
 from functools import lru_cache
 from importlib.resources import files
 

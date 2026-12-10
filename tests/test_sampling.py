@@ -1,7 +1,5 @@
 """Tests for bounded-memory sampling helpers."""
 
-from __future__ import annotations
-
 import pytest
 
 from scribr.data.sampling import reservoir_sample
