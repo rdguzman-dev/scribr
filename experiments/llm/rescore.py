@@ -3,32 +3,22 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 from collections import Counter
 from dataclasses import replace
 from os.path import relpath
 from pathlib import Path
 
+from experiments.common.artifacts import load_reference
 from experiments.common.json import read_json
-from experiments.common.materialize import Manifest, ManifestExample
+from experiments.common.materialize import Manifest
 from experiments.common.predictions import load_text_predictions
 from experiments.common.report import write_report
 from experiments.common.scoring import evaluate_predictions
-from scribr.representation import Melody, melody_from_text
 
 _DIR = Path(__file__).resolve().parent
 _DEFAULT_MANIFEST = (
     _DIR.parent / "human_baseline" / "artifacts" / "manifest.json"
 )
-
-
-def _reference(manifest_dir: Path, example: ManifestExample) -> Melody:
-    data = (manifest_dir / example.reference).read_bytes()
-
-    if hashlib.sha256(data).hexdigest() != example.reference_sha256:
-        raise ValueError(f"reference hash mismatch: {example.id}")
-
-    return melody_from_text(data.decode("utf-8"))
 
 
 def rescore_run(
@@ -76,7 +66,7 @@ def rescore_run(
         items.append(
             (
                 example.id,
-                _reference(manifest_dir, example),
+                load_reference(manifest_dir, example),
                 predictions.melodies[example.id],
                 example.instrument.value,
             )
