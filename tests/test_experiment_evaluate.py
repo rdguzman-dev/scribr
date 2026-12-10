@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -144,13 +146,46 @@ def test_load_text_predictions_records_missing_files(tmp_path: Path) -> None:
 
 def write_artifacts(tmp_path: Path) -> Manifest:
     manifest = make_manifest(("000-piano", "001-acoustic_guitar"))
-    manifest.save(tmp_path / "manifest.json")
     (tmp_path / "reference").mkdir()
 
+    examples = []
     for example in manifest.examples:
-        (tmp_path / example.reference).write_text("C4, 0.0, 0.5\n")
+        reference_path = tmp_path / example.reference
+        reference_path.write_text("C4, 0.0, 0.5\n")
+        examples.append(
+            replace(
+                example,
+                reference_sha256=hashlib.sha256(
+                    reference_path.read_bytes()
+                ).hexdigest(),
+            )
+        )
 
+    manifest = replace(manifest, examples=tuple(examples))
+    manifest.save(tmp_path / "manifest.json")
     return manifest
+
+
+def test_cli_rejects_an_edited_reference(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manifest = write_artifacts(tmp_path)
+    (tmp_path / "transcriptions").mkdir()
+
+    for example in manifest.examples:
+        (tmp_path / "transcriptions" / f"{example.id}.txt").write_text(
+            "C4, 0.0, 0.5\n"
+        )
+
+    (tmp_path / manifest.examples[0].reference).write_text(
+        "D4, 0.0, 0.5\n"
+    )
+
+    with pytest.raises(ValueError, match="reference hash mismatch"):
+        run_cli(tmp_path, monkeypatch)
+
+    assert not (tmp_path / "report.json").exists()
 
 
 def run_cli(

@@ -1,17 +1,16 @@
 """Load verified manifest recordings and score any `Transcriber`."""
 
-import hashlib
-import io
-import wave
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from scribr.representation import Melody, melody_from_text
+from scribr.representation import Melody
 from scribr.transcription import Transcriber
+from scribr.wav import decode_wav
 
+from .artifacts import load_reference, read_verified
 from .materialize import Manifest
 from .scoring import ExperimentEvaluation, evaluate_predictions
 
@@ -35,15 +34,6 @@ class Recording:
     group: str
 
 
-def _read_verified(path: Path, expected_hash: str) -> bytes:
-    data = path.read_bytes()
-
-    if hashlib.sha256(data).hexdigest() != expected_hash:
-        raise ValueError(f"artifact hash mismatch: {path}")
-
-    return data
-
-
 def load_recordings(
     manifest: Manifest, artifacts_dir: Path
 ) -> Iterator[Recording]:
@@ -56,38 +46,17 @@ def load_recordings(
         raise ValueError("manifest must contain at least one example")
 
     for example in manifest.examples:
-        wav_path = artifacts_dir / example.wav
-        wav_bytes = _read_verified(wav_path, example.wav_sha256)
-
-        with wave.open(io.BytesIO(wav_bytes), "rb") as source:
-            if (
-                source.getnchannels() != 1
-                or source.getsampwidth() != 2
-                or source.getcomptype() != "NONE"
-            ):
-                raise ValueError("manifest WAV files must be mono 16-bit PCM")
-
-            sample_rate = source.getframerate()
-            if sample_rate != manifest.config.synthesis.sample_rate:
-                raise ValueError("WAV sample rate does not match manifest")
-
-            audio = (
-                np.frombuffer(
-                    source.readframes(source.getnframes()), dtype="<i2"
-                ).astype(np.float32)
-                / 32768
-            )
-
-        reference = melody_from_text(
-            _read_verified(
-                artifacts_dir / example.reference,
-                example.reference_sha256,
-            ).decode("utf-8")
+        wav_bytes = read_verified(
+            artifacts_dir / example.wav, example.wav_sha256
         )
+        audio, sample_rate = decode_wav(wav_bytes)
+
+        if sample_rate != manifest.config.synthesis.sample_rate:
+            raise ValueError("WAV sample rate does not match manifest")
 
         yield Recording(
             example_id=example.id,
-            reference=reference,
+            reference=load_reference(artifacts_dir, example),
             audio=audio,
             sample_rate=sample_rate,
             group=example.instrument.value,

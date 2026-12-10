@@ -1,17 +1,17 @@
 """Compare two complete LLM runs without making provider requests."""
 
 import argparse
-import hashlib
 from pathlib import Path
 from typing import Any
 
 import mir_eval
 
+from experiments.common.artifacts import load_reference
 from experiments.common.json import read_json, write_json
 from experiments.common.markdown import markdown_table
 from experiments.common.materialize import Manifest
 from scribr.evaluation import melody_to_mir_eval
-from scribr.representation import Melody, Note, melody_from_text
+from scribr.representation import Melody, Note
 
 _PRIMARY = "F-measure_no_offset"
 _SECONDARY = "F-measure"
@@ -99,10 +99,7 @@ def _references(report: dict[str, Any], directory: Path) -> dict[str, Melody]:
     for example in manifest.examples:
         if example.id not in selected:
             continue
-        data = (source / example.reference).read_bytes()
-        if hashlib.sha256(data).hexdigest() != example.reference_sha256:
-            raise ValueError(f"reference hash mismatch: {example.id}")
-        references[example.id] = melody_from_text(data.decode("utf-8"))
+        references[example.id] = load_reference(source, example)
     if set(references) != selected:
         raise ValueError("source manifest is missing selected reference IDs")
     return references

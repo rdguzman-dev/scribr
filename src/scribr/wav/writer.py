@@ -12,6 +12,7 @@ import numpy as np
 
 # Scale factor for converting normalized float audio to signed 16-bit PCM.
 _FLOAT_TO_INT16 = 32767.0
+_INT16_TO_FLOAT = 32768.0
 
 
 def encode_wav(
@@ -53,6 +54,37 @@ def encode_wav(
         wav_file.writeframes(pcm.tobytes())
 
     return output.getvalue()
+
+
+def decode_wav(data: bytes) -> tuple[np.ndarray, int]:
+    """Decode mono 16-bit PCM WAV bytes into normalized samples.
+
+    Args:
+        data: Complete WAV file contents, including its header.
+
+    Returns:
+        A 1-D `float32` array in `[-1, 1]` and the sample rate in Hz.
+
+    Raises:
+        ValueError: If the WAV is not mono 16-bit PCM.
+    """
+    with wave.open(io.BytesIO(data), "rb") as source:
+        if (
+            source.getnchannels() != 1
+            or source.getsampwidth() != 2
+            or source.getcomptype() != "NONE"
+        ):
+            raise ValueError("WAV files must be mono 16-bit PCM")
+
+        sample_rate = source.getframerate()
+        audio = (
+            np.frombuffer(
+                source.readframes(source.getnframes()), dtype="<i2"
+            ).astype(np.float32)
+            / _INT16_TO_FLOAT
+        )
+
+    return audio, sample_rate
 
 
 def write_wav(

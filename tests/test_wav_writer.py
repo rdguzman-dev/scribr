@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scribr.wav import encode_wav, write_wav
+from scribr.wav import decode_wav, encode_wav, write_wav
 
 
 def read_wav(path: Path) -> tuple[np.ndarray, int]:
@@ -19,6 +19,28 @@ def read_wav(path: Path) -> tuple[np.ndarray, int]:
         frames = wav_file.readframes(wav_file.getnframes())
 
     return np.frombuffer(frames, dtype="<i2"), sample_rate
+
+
+def test_decode_wav_returns_normalized_samples_and_rate() -> None:
+    samples = np.array([0.0, 0.6, -0.6, 0.25], dtype=np.float32)
+
+    decoded, sample_rate = decode_wav(encode_wav(samples, 22_050))
+
+    assert sample_rate == 22_050
+    assert decoded.dtype == np.float32
+    assert decoded.tolist() == [0.0, 19660 / 32768, -19660 / 32768, 8192 / 32768]
+
+
+def test_decode_wav_rejects_non_mono_16_bit_pcm() -> None:
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav_file:
+        wav_file.setnchannels(2)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(22_050)
+        wav_file.writeframes(np.zeros(4, dtype="<i2").tobytes())
+
+    with pytest.raises(ValueError, match="mono 16-bit PCM"):
+        decode_wav(output.getvalue())
 
 
 def test_write_wav_returns_path_and_is_readable(tmp_path: Path) -> None:

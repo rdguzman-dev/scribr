@@ -11,8 +11,8 @@ from scribr.evaluation import (
     DEFAULT_ONSET_TOLERANCE_SECONDS,
     DEFAULT_PITCH_TOLERANCE_CENTS,
 )
-from scribr.representation import melody_from_text
 
+from experiments.common.artifacts import load_reference
 from experiments.common.materialize import Manifest
 from experiments.common.predictions import (
     TextPredictions,
@@ -74,9 +74,7 @@ def main() -> None:
         if estimate is None:
             continue
 
-        reference = melody_from_text(
-            (artifacts_dir / example.reference).read_text(encoding="utf-8")
-        )
+        reference = load_reference(artifacts_dir, example)
         items.append(
             (example.id, reference, estimate, example.instrument.value)
         )
