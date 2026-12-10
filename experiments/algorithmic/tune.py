@@ -22,13 +22,11 @@ uv run python -m experiments.algorithmic.tune \
 ```
 """
 
-from __future__ import annotations
-
 import argparse
 import csv
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -240,7 +238,9 @@ class _CachedAlgorithmicTranscriber(AlgorithmicTranscriber):
         super().__init__(config)
         self._cache = cache
 
-    def _track_pitch(self, waveform: np.ndarray):
+    def _track_pitch(
+        self, waveform: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         key = (
             hashlib.blake2b(
                 np.asarray(waveform).tobytes(), digest_size=16
@@ -273,7 +273,7 @@ def _make_objective(
     tempo: float,
     *,
     track_cache: dict[tuple, Any] | None = None,
-):
+) -> Callable[[optuna.Trial], float]:
     """Return the stage-1 Optuna objective over `recordings`.
 
     `track_cache` is shared across trials so the pYIN pass is not
