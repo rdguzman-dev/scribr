@@ -78,6 +78,7 @@ def generate_note_table(
     pieces: list[str] = []
     finish_reason = None
     diagnostics = record if record is not None else RequestRecord(prompt)
+
     with client.stream("POST", "chat/completions", json=body) as response:
         if not 200 <= response.status_code < 300:
             raise QwenAPIError(response.status_code)
@@ -88,22 +89,27 @@ def generate_note_table(
                     raise TimeoutError("Qwen stream exceeded its deadline")
                 if not line.startswith("data:"):
                     continue
+
                 payload = line.removeprefix("data:").strip()
                 if payload == "[DONE]":
                     break
+
                 event = json.loads(payload)
                 if not isinstance(event, dict):
                     raise ValueError("invalid Qwen stream event")
                 if event.get("error"):
                     raise QwenAPIError(502)
+
                 usage = event.get("usage")
                 if isinstance(usage, dict):
                     diagnostics.capture_usage(usage.get("prompt_tokens"))
+
                 choices = event.get("choices", [])
                 if not isinstance(choices, list) or len(choices) > 1:
                     raise ValueError("expected one Qwen candidate")
                 if not choices:
                     continue
+
                 choice = choices[0]
                 if not isinstance(choice, dict):
                     raise ValueError("invalid Qwen candidate")
@@ -115,10 +121,12 @@ def generate_note_table(
                     if not isinstance(text, str):
                         raise ValueError("Qwen answer must contain text")
                     pieces.append(text)
+
                 if choice.get("finish_reason") is not None:
                     finish_reason = choice["finish_reason"]
         finally:
-            # A truncated or malformed stream can still contain useful evidence.
+            # A truncated or malformed stream can still contain useful
+            # evidence.
             diagnostics.raw_response = "".join(pieces)
 
     text = "".join(pieces)

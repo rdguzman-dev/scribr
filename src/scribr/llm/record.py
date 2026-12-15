@@ -59,12 +59,15 @@ class TranscriptionRecord:
     def collect_attempts(self) -> None:
         """Aggregate usage only when every attempt reported its count."""
         self.api_elapsed_seconds = sum(
-            a.elapsed_seconds for a in self.attempts
+            attempt.elapsed_seconds for attempt in self.attempts
         )
         if not self.attempts:
             return
+
         self.raw_response = self.attempts[-1].raw_response
-        missing = sum(a.prompt_tokens is None for a in self.attempts)
+        missing = sum(
+            attempt.prompt_tokens is None for attempt in self.attempts
+        )
         if missing:
             self.prompt_tokens = None
             self.token_usage_reason = (
@@ -72,5 +75,7 @@ class TranscriptionRecord:
                 f"{len(self.attempts)} API attempts; see individual attempts."
             )
         else:
-            self.prompt_tokens = sum(a.prompt_tokens for a in self.attempts)
+            self.prompt_tokens = sum(
+                attempt.prompt_tokens for attempt in self.attempts
+            )
             self.token_usage_reason = None

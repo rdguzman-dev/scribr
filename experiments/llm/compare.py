@@ -18,11 +18,13 @@ _SECONDARY = "F-measure"
 
 
 def _load_run(directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    # Consume #62's records; do not reconstruct responses from success-only caches.
+    # Consume #62's records; do not reconstruct responses from success-only
+    # caches.
     report = read_json(directory / "report.json")
     records = read_json(directory / "responses.json")
     if records.get("schema_version") != 1:
         raise ValueError("unsupported responses.json schema_version")
+
     setup = records["setup"]
     ids = setup["selected_ids"]
     if not ids or len(set(ids)) != len(ids):
@@ -34,10 +36,11 @@ def _load_run(directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     if report.get("setup") != setup:
         raise ValueError("report setup does not match the run records")
     if any(
-        e["status"] not in ("valid", "invalid", "failed")
-        for e in records["examples"]
+        entry["status"] not in ("valid", "invalid", "failed")
+        for entry in records["examples"]
     ):
         raise ValueError("unknown example status")
+
     return report, records
 
 
@@ -57,20 +60,24 @@ def _validate_pair(
     ):
         if first[field] != second[field]:
             raise ValueError(f"comparison requires the same {field}")
+
     if first["prompt_version"] == second["prompt_version"] and [
         entry["prompt"] for entry in baseline_records["examples"]
     ] != [entry["prompt"] for entry in candidate_records["examples"]]:
         raise ValueError("the same prompt version has different prompt text")
     if first["generation_options"].get("temperature") != 0:
         raise ValueError("prompt comparisons require temperature 0")
+
     for field in ("tempo", "metric_options"):
         if baseline["metadata"][field] != candidate["metadata"][field]:
             raise ValueError(f"comparison requires the same {field}")
+
     parameters = [dict(run["parameters"]) for run in (baseline, candidate)]
     for values in parameters:
         values.pop("prompt_version", None)
     if parameters[0] != parameters[1]:
         raise ValueError("only the prompt version may change between runs")
+
     manifests = [
         Manifest.from_dict(run["source"]["manifest"])
         for run in (baseline, candidate)
@@ -95,13 +102,16 @@ def _references(report: dict[str, Any], directory: Path) -> dict[str, Melody]:
     manifest = Manifest.from_dict(report["source"]["manifest"])
     source = directory / report["source"]["artifacts_dir"]
     selected = set(report["setup"]["selected_ids"])
+
     references = {}
     for example in manifest.examples:
         if example.id not in selected:
             continue
+
         references[example.id] = load_reference(source, example)
     if set(references) != selected:
         raise ValueError("source manifest is missing selected reference IDs")
+
     return references
 
 
@@ -111,6 +121,7 @@ def _prediction(entry: dict[str, Any]) -> Melody:
         if prediction is not None:
             raise ValueError("invalid records must have a null prediction")
         return Melody()
+
     if prediction is None:
         raise ValueError("valid records must contain a parsed prediction")
     return Melody(tuple(Note(**note) for note in prediction["notes"]))
@@ -130,6 +141,7 @@ def _pitch_confusion(
     matched = missed = extra = 0
     tempo = report["metadata"]["tempo"]
     tolerance = report["metadata"]["metric_options"]["onset_tolerance"]
+
     for entry in records["examples"]:
         reference = references[entry["id"]]
         estimate = _prediction(entry)
@@ -144,16 +156,23 @@ def _pitch_confusion(
             if ref_notes and est_notes
             else []
         )
+
         for ref_index, est_index in matching:
             row = cells.setdefault(str(ref_notes[ref_index].pitch), {})
             pitch = str(est_notes[est_index].pitch)
             row[pitch] = row.get(pitch, 0) + 1
+
         matched += len(matching)
         missed += len(ref_notes) - len(matching)
         extra += len(est_notes) - len(matching)
+
     return {
-        "matching": "one-to-one onset-only matching using the run's onset tolerance",
-        "pitch_labels": "MIDI note numbers (rows: reference, columns: predicted)",
+        "matching": (
+            "one-to-one onset-only matching using the run's onset tolerance"
+        ),
+        "pitch_labels": (
+            "MIDI note numbers (rows: reference, columns: predicted)"
+        ),
         "cells": cells,
         "matched_notes": matched,
         "unmatched_reference_notes": missed,
@@ -166,6 +185,7 @@ def _run_summary(
 ) -> dict[str, Any]:
     entries = records["examples"]
     lengths = [entry["prompt_length_chars"] for entry in entries]
+
     return {
         "directory": str(directory.resolve()),
         "prompt_version": records["setup"]["prompt_version"],
@@ -188,13 +208,18 @@ def _run_summary(
 
 
 def compare_runs(baseline_dir: Path, candidate_dir: Path) -> dict[str, Any]:
-    """Compare complete runs with the model, settings, and selected inputs fixed."""
+    """Compare complete runs with the model, settings, and selected inputs
+    fixed.
+    """
     baseline, baseline_records = _load_run(baseline_dir)
     candidate, candidate_records = _load_run(candidate_dir)
     _validate_pair(baseline, candidate, baseline_records, candidate_records)
+
     references = _references(baseline, baseline_dir)
-    # Validate both copies before reporting a difference, including moved artifacts.
+    # Validate both copies before reporting a difference, including moved
+    # artifacts.
     _references(candidate, candidate_dir)
+
     before = {
         entry["id"]: entry["metrics"][_PRIMARY]
         for entry in baseline["examples"]
@@ -227,7 +252,10 @@ def compare_runs(baseline_dir: Path, candidate_dir: Path) -> dict[str, Any]:
         "example_primary_delta": {
             key: after[key] - before[key] for key in before
         },
-        "fixed_broken_definition": "increased/decreased per-example pitch-and-onset F1, not necessarily a perfect transcription",
+        "fixed_broken_definition": (
+            "increased/decreased per-example pitch-and-onset F1, not "
+            "necessarily a perfect transcription"
+        ),
         "timing_comparable": not any(
             summary["cache_hits"] for summary in summaries
         ),
@@ -268,14 +296,17 @@ def render_comparison(comparison: dict[str, Any]) -> str:
         "",
         f"Primary delta: {comparison['metric_delta'][_PRIMARY]:+.4f}",
         f"Secondary delta: {comparison['metric_delta'][_SECONDARY]:+.4f}",
-        f"Fixed IDs (higher F1): {', '.join(comparison['fixed_ids']) or 'none'}",
-        f"Broken IDs (lower F1): {', '.join(comparison['broken_ids']) or 'none'}",
+        f"Fixed IDs (higher F1): "
+        f"{', '.join(comparison['fixed_ids']) or 'none'}",
+        f"Broken IDs (lower F1): "
+        f"{', '.join(comparison['broken_ids']) or 'none'}",
         "",
     ]
     if not comparison["timing_comparable"]:
         lines.extend(
             [
-                "Cache reuse is present; local reuse time cannot measure model speed.",
+                "Cache reuse is present; local reuse time cannot measure "
+                "model speed.",
                 "",
             ]
         )
@@ -288,7 +319,8 @@ def render_comparison(comparison: dict[str, Any]) -> str:
             [
                 f"## {name.capitalize()} pitch confusion",
                 "",
-                "One-to-one onset-only matches; MIDI pitch rows are reference and columns are predictions.",
+                "One-to-one onset-only matches; MIDI pitch rows are "
+                "reference and columns are predictions.",
                 "",
                 markdown_table(
                     ("Reference / predicted", *columns),
@@ -306,7 +338,11 @@ def render_comparison(comparison: dict[str, Any]) -> str:
                 if cells
                 else "No onset-matched notes.",
                 "",
-                f"Matched: {matrix['matched_notes']}; unmatched reference: {matrix['unmatched_reference_notes']}; unmatched prediction: {matrix['unmatched_predicted_notes']}.",
+                f"Matched: {matrix['matched_notes']}; "
+                f"unmatched reference: "
+                f"{matrix['unmatched_reference_notes']}; "
+                f"unmatched prediction: "
+                f"{matrix['unmatched_predicted_notes']}.",
                 "",
             ]
         )
@@ -323,6 +359,7 @@ def main() -> None:
         comparison = compare_runs(args.baseline, args.candidate)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
+
     markdown = render_comparison(comparison)
     print(markdown)
     if args.output_dir is not None:

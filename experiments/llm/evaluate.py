@@ -43,8 +43,10 @@ def _run_directory(root: Path, version: str, name: str | None) -> Path:
         raise ValueError(
             "run name must be a simple name without path separators"
         )
+
     directory = root / "runs" / version / name
-    # Keep earlier evidence immutable, even when the model or prompt is unchanged.
+    # Keep earlier evidence immutable, even when the model or prompt is
+    # unchanged.
     directory.mkdir(parents=True, exist_ok=False)
     return directory
 
@@ -114,9 +116,11 @@ def main() -> None:
             spec,
             dataset=replace(
                 spec.dataset,
-                sample_size=min(size, args.max_examples)
-                if size
-                else args.max_examples,
+                sample_size=(
+                    min(size, args.max_examples)
+                    if size
+                    else args.max_examples
+                ),
             ),
         )
         source_manifest = materialize(
@@ -131,12 +135,14 @@ def main() -> None:
     )
     if not manifest.examples:
         parser.error("manifest must contain at least one example")
+
     try:
         run_dir = _run_directory(
             args.artifacts_dir, config.prompt_version, args.run_name
         )
     except (ValueError, FileExistsError) as error:
         parser.error(str(error))
+
     cache_dir = (
         None
         if args.no_cache
@@ -150,9 +156,9 @@ def main() -> None:
             "generation_options": {
                 "max_output_tokens": config.max_output_tokens,
                 "temperature": 0,
-                "response_mime_type": "text/plain"
-                if config.provider == "gemini"
-                else None,
+                "response_mime_type": (
+                    "text/plain" if config.provider == "gemini" else None
+                ),
                 "stream": config.provider == "qwen",
             },
             "parameters": asdict(config),
@@ -162,6 +168,7 @@ def main() -> None:
             "dataset": asdict(manifest.config.dataset),
         },
     )
+
     transcriber = LLMTranscriber(
         config, cache_dir=cache_dir, on_prompt=records.on_prompt
     )
@@ -181,6 +188,7 @@ def main() -> None:
         (predictions_dir / f"{example_id}.txt").write_text(
             melody_to_text(melody), encoding="utf-8"
         )
+
     json_path, markdown_path = write_report(
         manifest,
         evaluation,
@@ -214,6 +222,7 @@ def main() -> None:
             "httpx2": importlib.metadata.version("httpx2"),
         },
     )
+
     primary = evaluation.metrics["F-measure_no_offset"]
     print(f"Primary F-measure_no_offset: {primary:.4f}")
     print(f"Secondary F-measure: {evaluation.metrics['F-measure']:.4f}")

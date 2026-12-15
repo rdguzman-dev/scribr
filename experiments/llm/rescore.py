@@ -38,12 +38,12 @@ def rescore_run(
 
     records_by_id = {entry["id"]: entry for entry in records["examples"]}
     selected_ids = [example.id for example in manifest.examples]
+
     missing_records = [
         example_id
         for example_id in selected_ids
         if example_id not in records_by_id
     ]
-
     if missing_records:
         raise ValueError(
             "saved run is missing response records for: "
@@ -80,6 +80,7 @@ def rescore_run(
     invalid_ids = [
         entry["id"] for entry in selected_records if entry["status"] != "valid"
     ]
+
     report_manifest = replace(
         manifest, experiment=str(source_report["experiment"])
     )
@@ -161,6 +162,7 @@ def main() -> None:
     args = parser.parse_args()
 
     manifest = Manifest.load(args.manifest)
+
     json_path, markdown_path = rescore_run(
         args.run, manifest, args.manifest.parent, args.output_dir
     )

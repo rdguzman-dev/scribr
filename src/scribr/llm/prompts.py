@@ -25,15 +25,21 @@ release tails as extra notes. Do not force timings onto a grid.
 For silence, return ONLY the header. Do not include explanations, Markdown,
 JSON, MIDI data, or extra columns."""
 
-_TIMING = """
-Timing check: the attached file is {duration_seconds:.9g} seconds long,
-which equals {duration_beats:.9g} quarter-note beats at {tempo:.9g} BPM.
-One second equals {beats_per_second:.9g} beats. A timestamp of 0.5 seconds equals
-{half_second_beats:.9g} beats; a timestamp of 1.0 seconds equals {beats_per_second:.9g} beats.
-Use the first FILE SAMPLE as beat zero, including all initial silence.
-Do not shift the first note to zero unless it starts at the first sample.
-Do not shorten note durations by returning seconds instead of beats.
-Check the timestamp conversion before returning the table."""
+_TIMING = (
+    "\n"
+    "Timing check: the attached file is {duration_seconds:.9g} seconds long,\n"
+    "which equals {duration_beats:.9g} quarter-note beats at "
+    "{tempo:.9g} BPM.\n"
+    "One second equals {beats_per_second:.9g} beats. A timestamp of 0.5 "
+    "seconds equals\n"
+    "{half_second_beats:.9g} beats; a timestamp of 1.0 seconds equals "
+    "{beats_per_second:.9g} beats.\n"
+    "Use the first FILE SAMPLE as beat zero, including all initial silence.\n"
+    "Do not shift the first note to zero unless it starts at the first "
+    "sample.\n"
+    "Do not shorten note durations by returning seconds instead of beats.\n"
+    "Check the timestamp conversion before returning the table."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +62,8 @@ def _templates(base: str) -> dict[str, str]:
 
 
 # v0 preserves the existing text byte for byte for each provider. It is the
-# reference arm; its hypothesis is that the current instructions set the baseline.
+# reference arm; its hypothesis is that the current instructions set the
+# baseline.
 _V0 = PromptVersion(
     "Existing prompt, including Qwen timing instructions.",
     "Establish the baseline before changing the instructions.",
@@ -64,7 +71,8 @@ _V0 = PromptVersion(
 )
 
 # v1 changes only the table-request wording, without changing its meaning.
-# Its score shift measures sensitivity to a semantically neutral wording change.
+# Its score shift measures sensitivity to a semantically neutral wording
+# change.
 _V1 = PromptVersion(
     "Reword the table request without changing the required output.",
     "A neutral rewording should not systematically improve note accuracy.",
@@ -76,31 +84,49 @@ _V1 = PromptVersion(
     ),
 )
 
-# v2 changes only the repeated-attack instruction relative to v0. The hypothesis
-# is that emphasizing every audible attack reduces merged or omitted notes.
+# v2 changes only the repeated-attack instruction relative to v0. The
+# hypothesis is that emphasizing every audible attack reduces merged or omitted
+# notes.
 _V2 = PromptVersion(
     "Emphasize counting separate re-attacks, including repeated pitches.",
     "Explicit attack counting will improve recall of repeated notes.",
     _templates(
         _BASE.replace(
-            "Preserve initial rests, gaps, and separate re-attacks of the same pitch.",
-            "Count every audible re-attack as a separate note, even when adjacent\n"
-            "notes have the same pitch; preserve initial rests and gaps.",
+            (
+                "Preserve initial rests, gaps, and separate re-attacks of the "
+                "same pitch."
+            ),
+            (
+                "Count every audible re-attack as a separate note, even when "
+                "adjacent\n"
+                "notes have the same pitch; preserve initial rests and gaps."
+            ),
         )
     ),
 )
 
-# v3 adds only a timestamp-check instruction relative to v0. The hypothesis is
-# that checking seconds-to-beats conversion improves onset accuracy.
+# v3 adds only a timestamp-check instruction relative to v0. The hypothesis
+# is that checking seconds-to-beats conversion improves onset accuracy.
 _V3 = PromptVersion(
     "Add a seconds-to-beats check for every returned timestamp.",
-    "Checking the conversion for each timestamp will reduce timing-unit errors.",
+    (
+        "Checking the conversion for each timestamp will reduce timing-unit "
+        "errors."
+    ),
     _templates(
         _BASE.replace(
-            "Tempo is {tempo:.12g} BPM; beats = seconds * {tempo:.12g} / 60.",
-            "Tempo is {tempo:.12g} BPM; beats = seconds * {tempo:.12g} / 60.\n"
-            "For each timestamp, first estimate seconds from file start, then\n"
-            "apply this conversion and check the resulting onset and duration.",
+            (
+                "Tempo is {tempo:.12g} BPM; beats = seconds * "
+                "{tempo:.12g} / 60."
+            ),
+            (
+                "Tempo is {tempo:.12g} BPM; beats = seconds * "
+                "{tempo:.12g} / 60.\n"
+                "For each timestamp, first estimate seconds from file start, "
+                "then\n"
+                "apply this conversion and check the resulting onset and "
+                "duration."
+            ),
         )
     ),
 )

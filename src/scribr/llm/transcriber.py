@@ -77,6 +77,7 @@ class LLMConfig:
         get_prompt_version(self.prompt_version)
         if self.provider not in ("gemini", "qwen"):
             raise ValueError("provider must be gemini or qwen")
+
         if self.provider == "qwen":
             base_url = self.qwen_base_url or os.getenv("QWEN_BASE_URL")
             if base_url is not None:
@@ -94,17 +95,21 @@ class LLMConfig:
                         "QWEN_BASE_URL must be an Alibaba HTTPS endpoint "
                         "without credentials or query parameters"
                     )
+
                 # The console also shows a native API base; this adapter
                 # uses Chat Completions on the same regional workspace.
                 if parsed.path.rstrip("/") == "/api/v1":
                     parsed = parsed._replace(path="/compatible-mode/v1")
                 if parsed.path.rstrip("/") != "/compatible-mode/v1":
                     raise ValueError(
-                        "QWEN_BASE_URL must end with /compatible-mode/v1 or /api/v1"
+                        "QWEN_BASE_URL must end with /compatible-mode/v1 "
+                        "or /api/v1"
                     )
+
                 object.__setattr__(
                     self, "qwen_base_url", urlunsplit(parsed).rstrip("/") + "/"
                 )
+
         model = (
             self.model
             if self.model is not None
@@ -115,10 +120,12 @@ class LLMConfig:
         ):
             raise ValueError("model must be a non-empty model ID")
         object.__setattr__(self, "model", model.strip() if model else None)
+
         if model and model.startswith("qwen") and self.provider != "qwen":
             raise ValueError("Qwen model IDs require provider='qwen'")
         if model and model.startswith("gemini") and self.provider != "gemini":
             raise ValueError("Gemini model IDs require provider='gemini'")
+
         if not isinstance(self.quantize, bool):
             raise ValueError("quantize must be a boolean")
         if not isinstance(self.trim_leading_silence, bool):
@@ -128,6 +135,7 @@ class LLMConfig:
             or not 0 <= self.silence_threshold < 1
         ):
             raise ValueError("silence_threshold must be finite and in [0, 1)")
+
         for name in ("max_attempts", "max_output_tokens"):
             value = getattr(self, name)
             if (
@@ -136,6 +144,7 @@ class LLMConfig:
                 or value < 1
             ):
                 raise ValueError(f"{name} must be a positive integer")
+
         for name in (
             "timeout_seconds",
             "min_interval_seconds",
@@ -242,15 +251,18 @@ class LLMTranscriber:
         record.prompt = prompt
         if self.on_prompt is not None:
             self.on_prompt(prompt)
+
         if silent:
             record.source = "silence"
             record.token_usage_reason = "Silent audio required no API request."
             return Melody()
+
         if not self.config.model:
             raise ValueError(
                 "set LLM_MODEL or SCRIBR_LLM_MODEL to an audio-capable "
                 "model ID"
             )
+
         cache_path = self._cache_path(wav, prompt)
         cached = self._read_cache(cache_path, duration, time_origin)
         if cached is not None:
@@ -277,6 +289,7 @@ class LLMTranscriber:
                 )
                 request.raw_response = raw_response
                 request.capture_usage(prompt_tokens)
+
                 melody = parse_response(
                     text,
                     duration,
@@ -290,9 +303,10 @@ class LLMTranscriber:
                 )
                 if error.code not in _RETRYABLE_CODES:
                     raise LLMTranscriptionError(
-                        f"{provider_name} rejected the request (HTTP {error.code}); "
-                        "check key and model access"
+                        f"{provider_name} rejected the request "
+                        f"(HTTP {error.code}); check key and model access"
                     ) from None
+
                 failure = f"{provider_name} request failed (HTTP {error.code})"
             except (httpx2.TransportError, TimeoutError, ConnectionError):
                 failure = (
@@ -353,9 +367,11 @@ class LLMTranscriber:
             raise ValueError("sample_rate must be a positive integer")
         if not math.isfinite(tempo) or tempo <= 0:
             raise ValueError("tempo must be finite and positive")
+
         wav = encode_wav(waveform, sample_rate)
         if np.any(np.abs(waveform) > 1):
             raise ValueError("audio must be in [-1, 1]")
+
         limit = (
             _MAX_QWEN_WAV_BYTES
             if self.config.provider == "qwen"
@@ -363,8 +379,10 @@ class LLMTranscriber:
         )
         if len(wav) > limit:
             raise ValueError(
-                "audio exceeds the provider's inline WAV limit; use shorter clips"
+                "audio exceeds the provider's inline WAV limit; "
+                "use shorter clips"
             )
+
         silent = not np.any(waveform)
         time_origin = 0.0
         if self.config.trim_leading_silence:
@@ -376,6 +394,7 @@ class LLMTranscriber:
                 time_origin = first_sample / sample_rate * tempo / 60
                 waveform = waveform[first_sample:]
                 wav = encode_wav(waveform, sample_rate)
+
         duration = waveform.size / sample_rate * tempo / 60
         prompt = transcription_prompt(
             tempo,
@@ -419,10 +438,12 @@ class LLMTranscriber:
         )
         raw_response, text = self._response_text(response)
         record.raw_response = raw_response
+
         usage = response.usage_metadata
         record.capture_usage(
             usage.prompt_token_count if usage is not None else None
         )
+
         if text is None:
             raise ValueError(
                 "model response was blocked, absent, or truncated"
@@ -441,8 +462,10 @@ class LLMTranscriber:
                     )
                 if not self.config.qwen_base_url:
                     raise ValueError(
-                        "set QWEN_BASE_URL to your regional Alibaba API endpoint"
+                        "set QWEN_BASE_URL to your regional Alibaba API "
+                        "endpoint"
                     )
+
                 self._client = httpx2.Client(
                     base_url=self.config.qwen_base_url,
                     headers={"Authorization": f"Bearer {api_key}"},
@@ -451,12 +474,14 @@ class LLMTranscriber:
                 )
                 self._owns_client = True
                 return self._client
+
             api_key = os.getenv("LLM_API_KEY", os.getenv("GEMINI_API_KEY"))
             if not api_key or not api_key.strip():
                 raise ValueError(
                     "set LLM_API_KEY or GEMINI_API_KEY before making "
                     "uncached requests"
                 )
+
             self._client = genai.Client(
                 api_key=api_key,
                 vertexai=False,
@@ -486,6 +511,7 @@ class LLMTranscriber:
         candidates = response.candidates or []
         content = candidates[0].content if candidates else None
         parts = content.parts if content is not None else []
+
         raw_text = "".join(
             part.text or "" for part in parts or [] if not part.thought
         )
@@ -510,6 +536,7 @@ class LLMTranscriber:
         }
         if self.config.provider == "qwen":
             request["base_url"] = self.config.qwen_base_url
+
         digest = hashlib.sha256(
             json.dumps(request, sort_keys=True).encode()
         ).hexdigest()
@@ -521,6 +548,7 @@ class LLMTranscriber:
     ) -> tuple[Melody, str] | None:
         if path is None or not path.is_file():
             return None
+
         try:
             text = path.read_text(encoding="utf-8")
             melody = parse_response(
@@ -549,6 +577,7 @@ class LLMTranscriber:
                 != hashlib.sha256(text.encode()).hexdigest()
             ):
                 return
+
             count = metadata.get("prompt_tokens")
             if (
                 isinstance(count, int)
@@ -559,6 +588,7 @@ class LLMTranscriber:
                 record.token_usage_reason = None
             elif isinstance(metadata.get("token_usage_reason"), str):
                 record.token_usage_reason = metadata["token_usage_reason"]
+
             elapsed = metadata.get("api_elapsed_seconds")
             if (
                 isinstance(elapsed, (int, float))
@@ -580,6 +610,7 @@ class LLMTranscriber:
             temporary = path.with_suffix(".tmp")
             temporary.write_text(text, encoding="utf-8")
             temporary.replace(path)
+
             metadata = {
                 "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
                 "prompt_tokens": record.prompt_tokens,
