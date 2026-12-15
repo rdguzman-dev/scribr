@@ -36,7 +36,7 @@ class RunRecords:
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
     def on_prompt(self, prompt: str) -> None:
-        """Print the first selected example's exact prompt before any request."""
+        """Print the first example's exact prompt before any request."""
         if "prompt" not in self.data["setup"]:
             self.data["setup"]["prompt"] = prompt
             self.data["setup"]["prompt_length_chars"] = len(prompt)
@@ -63,15 +63,16 @@ class RunRecords:
         attempts = [attempt for entry in live for attempt in entry["attempts"]]
         unknown = sum(attempt["prompt_tokens"] is None for attempt in attempts)
         api_time = sum(entry["api_elapsed_seconds"] for entry in examples)
+
         self.data["summary"] = {
             "completed_examples": len(examples),
             "invalid_count": sum(
                 entry["status"] != "valid" for entry in examples
             ),
             "total_elapsed_seconds": elapsed,
-            "seconds_per_example": elapsed / len(examples)
-            if examples
-            else None,
+            "seconds_per_example": (
+                elapsed / len(examples) if examples else None
+            ),
             "api_elapsed_seconds": api_time,
             "api_seconds_per_example": api_time / len(live) if live else None,
             "cache_hits": sum(entry["cache_hit"] for entry in examples),
@@ -84,7 +85,8 @@ class RunRecords:
                 None if unknown else sum(a["prompt_tokens"] for a in attempts)
             ),
             "token_usage_reason": (
-                f"Usage missing for {unknown} API attempts; no total estimated."
+                f"Usage missing for {unknown} API attempts; "
+                "no total estimated."
                 if unknown
                 else None
             ),
@@ -116,13 +118,16 @@ def score_run(
             except LLMTranscriptionError as error:
                 estimate = Melody()
                 invalid[recording.example_id] = str(error)
+
             record = transcriber.last_record
             if record is None:
                 raise RuntimeError(
                     "LLM transcriber did not record its outcome"
                 )
+
             records.add(recording.example_id, recording.group, record)
             estimates[recording.example_id] = estimate
+
             outcome = (
                 "INVALID (scored as empty)"
                 if record.invalid_reason

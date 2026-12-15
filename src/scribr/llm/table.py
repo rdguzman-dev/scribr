@@ -48,6 +48,7 @@ def parse_response(
     if lines and lines[0].strip().lower() in ("```", "```csv", "```text"):
         if len(lines) < 3 or lines[-1].strip() != "```":
             raise ValueError("incomplete table fence")
+
         table = "\n".join(lines[1:-1]).strip()
 
     if not table:
@@ -62,6 +63,7 @@ def parse_response(
             raise ValueError("notes must be ordered and non-overlapping")
         if note.offset > duration_beats + 1e-6:
             raise ValueError("note extends beyond the audio duration")
+
         previous_offset = note.offset
 
     if time_origin_beats:
