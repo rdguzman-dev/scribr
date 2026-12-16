@@ -113,6 +113,16 @@ def test_note_validation() -> None:
         Note(60, -0.5, 1.0)
 
 
+@pytest.mark.parametrize("field", ["onset", "offset"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_note_rejects_non_finite_times(field: str, value: float) -> None:
+    times = {"onset": 0.0, "offset": 1.0}
+    times[field] = value
+
+    with pytest.raises(ValueError, match=rf"{field} .* must be finite"):
+        Note(60, times["onset"], times["offset"])
+
+
 def test_melody_accepts_any_iterable_of_notes() -> None:
     melody = Melody([Note(60, 0.0, 0.5)])
 
