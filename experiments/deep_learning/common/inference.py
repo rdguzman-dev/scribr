@@ -22,7 +22,6 @@ from experiments.common.report import (
     InstrumentReport,
     ReportData,
     common_metadata_rows,
-    git_commit,
     metric_option_rows,
     write_report_data,
 )
@@ -31,6 +30,7 @@ from experiments.common.scoring import (
     evaluate_predictions,
     group_counts,
 )
+from experiments.common.tracking import git_commit
 from experiments.common.transcription import Recording, score_recordings
 from scribr.deep_learning.common import (
     DeepLearningTranscriber,
