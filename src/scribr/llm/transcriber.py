@@ -241,7 +241,6 @@ class LLMTranscriber:
         record: TranscriptionRecord,
     ) -> Melody:
         (
-            _waveform,
             wav,
             duration,
             time_origin,
@@ -284,11 +283,9 @@ class LLMTranscriber:
             started = time.perf_counter()
             try:
                 self.api_calls += 1
-                text, raw_response, prompt_tokens = self._request_text(
+                text = self._request_text(
                     client, prompt + repair, wav, request
                 )
-                request.raw_response = raw_response
-                request.capture_usage(prompt_tokens)
 
                 melody = parse_response(
                     text,
@@ -327,7 +324,6 @@ class LLMTranscriber:
                 )
             else:
                 request.status = "valid"
-                request.raw_response = text
             finally:
                 request.elapsed_seconds = time.perf_counter() - started
                 record.status = request.status
@@ -351,12 +347,12 @@ class LLMTranscriber:
         audio: np.ndarray,
         sample_rate: int,
         tempo: float,
-    ) -> tuple[np.ndarray, bytes, float, float, str, bool]:
-        """Validate a clip and build its waveform, WAV payload, and prompt.
+    ) -> tuple[bytes, float, float, str, bool]:
+        """Validate a clip and build its WAV payload and prompt.
 
         Returns:
-            A tuple of `waveform`, `wav`, `duration`, `time_origin`,
-            `prompt`, and `silent`.
+            A tuple of `wav`, `duration`, `time_origin`, `prompt`, and
+            `silent`.
         """
         waveform = np.asarray(audio)
         if (
@@ -402,7 +398,7 @@ class LLMTranscriber:
             version=self.config.prompt_version,
             provider=self.config.provider,
         )
-        return waveform, wav, duration, time_origin, prompt, silent
+        return wav, duration, time_origin, prompt, silent
 
     def _request_text(
         self,
@@ -410,8 +406,8 @@ class LLMTranscriber:
         prompt: str,
         wav: bytes,
         record: RequestRecord,
-    ) -> tuple[str, str | None, int | None]:
-        """Run one provider attempt and return text plus usage evidence."""
+    ) -> str:
+        """Run one provider attempt and return its response text."""
         if self.config.provider == "qwen":
             text = generate_note_table(
                 client,
@@ -422,7 +418,7 @@ class LLMTranscriber:
                 timeout_seconds=self.config.timeout_seconds,
                 record=record,
             )
-            return text, record.raw_response, record.prompt_tokens
+            return text
 
         response = client.models.generate_content(
             model=self.config.model,
@@ -450,7 +446,7 @@ class LLMTranscriber:
             )
         if not text.strip():
             raise ValueError("model did not return a note table")
-        return text, raw_response, record.prompt_tokens
+        return text
 
     def _get_client(self) -> genai.Client | httpx2.Client:
         if self._client is None:
