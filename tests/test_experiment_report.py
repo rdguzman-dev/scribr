@@ -7,7 +7,11 @@ import pytest
 
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.predictions import TextPredictions
-from experiments.common.report import write_report
+from experiments.common.report import (
+    common_metadata_rows,
+    metric_option_rows,
+    write_report,
+)
 from experiments.common.scoring import (
     ExampleEvaluation,
     ExperimentEvaluation,
@@ -236,6 +240,8 @@ def test_markdown_tables_and_sections(tmp_path: Path) -> None:
     assert "release tails" in text
     assert "Per-instrument means are based on 5 examples each." in text
     assert "| Off-grid onsets | Off-grid offsets |" in text
+    assert "| Offset ratio | 0.2 |" in text
+    assert "| Offset min tolerance (s) | 0.05 |" in text
     assert "## Missing transcriptions" in text
     assert "- `000-piano`" in text
     assert "## Parse errors" in text
@@ -267,3 +273,31 @@ def test_markdown_handles_empty_evaluation(tmp_path: Path) -> None:
     assert "No examples were evaluated." in text
     assert "## Missing transcriptions" not in text
     assert "## Parse errors" not in text
+
+
+def test_shared_metadata_rows_include_metric_options() -> None:
+    metadata = {
+        "git_commit": "abc123",
+        "python_version": "3.13.0",
+        "tempo": 120.0,
+        "num_examples": 10,
+    }
+    options = {
+        "onset_tolerance": 0.05,
+        "pitch_tolerance": 50.0,
+        "offset_ratio": None,
+        "offset_min_tolerance": 0.05,
+    }
+
+    assert dict(common_metadata_rows(metadata)) == {
+        "Git commit": "abc123",
+        "Python": "3.13.0",
+        "Tempo (BPM)": "120.0",
+        "Examples evaluated": "10",
+    }
+    assert dict(metric_option_rows(options)) == {
+        "Onset tolerance (s)": "0.05",
+        "Pitch tolerance (cents)": "50.0",
+        "Offset ratio": "n/a",
+        "Offset min tolerance (s)": "0.05",
+    }

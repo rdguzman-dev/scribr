@@ -663,6 +663,8 @@ def test_run_evaluation_writes_reports(
     assert markdown.startswith("# test_run report (test)")
     assert "| Checkpoint | best.pt |" in markdown
     assert "| Device | cpu |" in markdown
+    assert "| Offset ratio | 0.2 |" in markdown
+    assert "| Offset min tolerance (s) | 0.05 |" in markdown
     assert "## Overall metrics" in markdown
     assert "## Per-instrument metrics" in markdown
     assert "## Examples" not in markdown

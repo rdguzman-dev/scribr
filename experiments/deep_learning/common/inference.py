@@ -16,13 +16,14 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from experiments.common.markdown import display
 from experiments.common.materialize import Manifest
 from experiments.common.report import (
     ExampleReport,
     InstrumentReport,
     ReportData,
+    common_metadata_rows,
     git_commit,
+    metric_option_rows,
     write_report_data,
 )
 from experiments.common.scoring import (
@@ -175,21 +176,11 @@ def write_report(
         experiment=config.name,
         metadata=metadata,
         metadata_rows=(
-            ("Git commit", display(metadata["git_commit"])),
-            ("Python", metadata["python_version"]),
+            *common_metadata_rows(metadata),
             ("Torch", metadata["torch_version"]),
             ("Device", metadata["device"]),
             ("Checkpoint", str(checkpoint)),
-            ("Examples evaluated", str(metadata["num_examples"])),
-            ("Tempo (BPM)", str(metadata["tempo"])),
-            (
-                "Onset tolerance (s)",
-                str(options["onset_tolerance"]),
-            ),
-            (
-                "Pitch tolerance (cents)",
-                str(options["pitch_tolerance"]),
-            ),
+            *metric_option_rows(options),
         ),
         overall=evaluation.metrics,
         per_instrument={
