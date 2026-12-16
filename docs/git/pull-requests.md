@@ -7,6 +7,8 @@ follow this structure:
 <Verb> ..., including:
 
 - ...
+
+Closes #<Issue Number>.
 ```
 
 Each bullet point begins with a capital letter (unless it is escaped in
