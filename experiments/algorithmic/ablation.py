@@ -20,8 +20,12 @@ from pathlib import Path
 from typing import Any
 
 from experiments.common.json import read_json, write_json
-from experiments.common.markdown import display, format_score, markdown_table
+from experiments.common.markdown import format_score, markdown_table
 from experiments.common.materialize import Manifest, materialize
+from experiments.common.report import (
+    common_metadata_rows,
+    metric_option_rows,
+)
 from experiments.common.scoring import ExperimentEvaluation
 from experiments.common.spec import ExperimentSpec
 from experiments.common.tracking import git_commit
@@ -311,23 +315,8 @@ def _markdown(data: Mapping[str, Any]) -> str:
             markdown_table(
                 ("Field", "Value"),
                 (
-                    ("Git commit", display(metadata["git_commit"])),
-                    ("Python", metadata["python_version"]),
-                    ("Tempo (BPM)", str(metadata["tempo"])),
-                    ("Examples", str(metadata["num_examples"])),
-                    (
-                        "Onset tolerance (s)",
-                        str(options["onset_tolerance"]),
-                    ),
-                    (
-                        "Pitch tolerance (cents)",
-                        str(options["pitch_tolerance"]),
-                    ),
-                    ("Offset ratio", display(options["offset_ratio"])),
-                    (
-                        "Offset min tolerance (s)",
-                        str(options["offset_min_tolerance"]),
-                    ),
+                    *common_metadata_rows(metadata),
+                    *metric_option_rows(options),
                 ),
             ),
             "",

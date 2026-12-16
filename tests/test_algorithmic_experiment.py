@@ -286,6 +286,8 @@ def test_write_ablation_report_compares_arms(tmp_path):
     assert data["examples"][0]["primary_delta"] == 1.0
     markdown = markdown_path.read_text()
     assert "Higher mean `F-measure_no_offset`: quantized" in markdown
+    assert "| Offset ratio | 0.2 |" in markdown
+    assert "| Offset min tolerance (s) | 0.05 |" in markdown
 
 
 def test_ablation_cli_writes_comparison(tmp_path, monkeypatch):

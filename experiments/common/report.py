@@ -343,6 +343,33 @@ def render_markdown(report: ReportData) -> str:
     return "\n".join(lines)
 
 
+def common_metadata_rows(
+    metadata: Mapping[str, Any],
+) -> tuple[tuple[str, str], ...]:
+    """Return metadata table rows shared by experiment reports."""
+    return (
+        ("Git commit", display(metadata["git_commit"])),
+        ("Python", metadata["python_version"]),
+        ("Tempo (BPM)", str(metadata["tempo"])),
+        ("Examples evaluated", str(metadata["num_examples"])),
+    )
+
+
+def metric_option_rows(
+    metric_options: Mapping[str, float | None],
+) -> tuple[tuple[str, str], ...]:
+    """Return table rows for `mir_eval` metric options."""
+    return (
+        ("Onset tolerance (s)", str(metric_options["onset_tolerance"])),
+        ("Pitch tolerance (cents)", str(metric_options["pitch_tolerance"])),
+        ("Offset ratio", display(metric_options["offset_ratio"])),
+        (
+            "Offset min tolerance (s)",
+            str(metric_options["offset_min_tolerance"]),
+        ),
+    )
+
+
 def metric_headers(
     metrics: Iterable[Mapping[str, float]],
 ) -> tuple[str, ...]:
@@ -414,30 +441,15 @@ def _human_baseline_report(
         experiment=manifest.experiment,
         metadata=metadata,
         metadata_rows=(
-            ("Git commit", display(metadata["git_commit"])),
-            ("Python", metadata["python_version"]),
+            *common_metadata_rows(metadata),
             ("scribr", display(metadata["package_versions"]["scribr"])),
             (
                 "mir_eval",
                 display(metadata["package_versions"]["mir_eval"]),
             ),
-            ("Tempo (BPM)", str(metadata["tempo"])),
-            (
-                "Onset tolerance (s)",
-                str(options["onset_tolerance"]),
-            ),
-            (
-                "Pitch tolerance (cents)",
-                str(options["pitch_tolerance"]),
-            ),
-            ("Offset ratio", display(options["offset_ratio"])),
-            (
-                "Offset min tolerance (s)",
-                str(options["offset_min_tolerance"]),
-            ),
             ("SoundFont SHA-256", display(manifest.soundfont_sha256)),
             ("SoundFont path", display(metadata["soundfont_path"])),
-            ("Examples evaluated", str(metadata["num_examples"])),
+            *metric_option_rows(options),
         ),
         overall=evaluation.metrics,
         per_instrument={
