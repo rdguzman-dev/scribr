@@ -12,6 +12,7 @@ onset/offset decoded from it is an exact multiple of `0.25` quarter-note
 beats.
 """
 
+import math
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 
@@ -43,8 +44,9 @@ class Note:
 
     Raises:
         TypeError: If `pitch` is not an integer.
-        ValueError: If `pitch` is outside the MIDI range, `onset` is
-            negative, or `onset` is greater than `offset`.
+        ValueError: If `pitch` is outside the MIDI range, `onset` or
+            `offset` is not finite, `onset` is negative, or `offset` is
+            not greater than `onset`.
     """
 
     pitch: int
@@ -65,6 +67,12 @@ class Note:
 
         onset = float(self.onset)
         offset = float(self.offset)
+
+        if not math.isfinite(onset):
+            raise ValueError(f"onset {onset} must be finite")
+
+        if not math.isfinite(offset):
+            raise ValueError(f"offset {offset} must be finite")
 
         if onset < 0.0:
             raise ValueError(f"onset {onset} must be non-negative")
