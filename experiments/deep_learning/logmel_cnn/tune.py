@@ -860,7 +860,6 @@ def run_tuning(
                 test_report_path,
             ) = _evaluate_test(
                 final,
-                config,
                 artifacts_dir=artifacts / "test",
                 run_name=f"{run_name}-test",
                 tracking_uri=tracking_uri,
@@ -895,7 +894,6 @@ def run_tuning(
 
 def _evaluate_test(
     final: TrialResult,
-    config: TrainingConfig,
     *,
     artifacts_dir: Path,
     run_name: str,
