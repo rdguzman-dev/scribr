@@ -100,7 +100,7 @@ def run_evaluation(
             )
 
             for position, (example, estimate) in enumerate(
-                zip(examples, estimates)
+                zip(examples, estimates, strict=True)
             ):
                 items.append(
                     (
