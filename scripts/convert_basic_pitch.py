@@ -268,7 +268,6 @@ def _find_conv(
 
 
 def _trace_frontend(
-    graph: onnx.GraphProto,
     producers: dict[str, onnx.NodeProto],
     initializers: dict[str, np.ndarray],
     harmonic_stack: str,
@@ -383,7 +382,6 @@ def find_graph_tensors(graph: onnx.ModelProto) -> GraphTensors:
     transpose = producers[conv2.input[0]]
     harmonic_stack = transpose.input[0]
     pre_stack, scale, shift = _trace_frontend(
-        graph.graph,
         producers,
         initializers,
         harmonic_stack,
