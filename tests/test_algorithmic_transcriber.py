@@ -5,9 +5,9 @@ import pytest
 
 from scribr.algorithmic import AlgorithmicConfig, AlgorithmicTranscriber
 from scribr.algorithmic import transcriber as algorithmic_transcriber
-from scribr.algorithmic.transcriber import _quantize_notes, _segment_notes
+from scribr.algorithmic.transcriber import _segment_notes
 from scribr.evaluation import evaluate
-from scribr.representation import Melody, Note
+from scribr.representation import Melody, Note, quantize_melody
 
 
 def _tone(
@@ -231,21 +231,21 @@ def test_quantization_snaps_times_without_overlapping_notes():
     raw = Melody((Note(60, 0.10, 0.36), Note(62, 0.36, 0.74)))
     expected = Melody((Note(60, 0, 0.25), Note(62, 0.25, 0.75)))
 
-    assert _quantize_notes(raw, 1) == expected
-    assert _quantize_notes(expected, 1) == expected
+    assert quantize_melody(raw, 1) == expected
+    assert quantize_melody(expected, 1) == expected
 
 
 def test_quantization_drops_collapsed_notes_and_rounds_ties_forward():
     raw = Melody((Note(60, 0.26, 0.30), Note(62, 0.375, 0.625)))
 
-    assert _quantize_notes(raw, 1) == Melody((Note(62, 0.5, 0.75),))
+    assert quantize_melody(raw, 1) == Melody((Note(62, 0.5, 0.75),))
 
 
 def test_quantization_stays_within_audio_duration():
     raw = Melody((Note(60, 0.1, 0.59), Note(62, 0.6, 0.7)))
 
-    assert _quantize_notes(raw, 0.7) == Melody((Note(60, 0, 0.5),))
-    assert _quantize_notes(Melody(), 0) == Melody()
+    assert quantize_melody(raw, 0.7) == Melody((Note(60, 0, 0.5),))
+    assert quantize_melody(Melody(), 0) == Melody()
 
 
 @pytest.mark.parametrize("tempo", [60, 120])
@@ -257,7 +257,7 @@ def test_real_audio_defaults_to_quantization_and_retains_raw_ablation(tempo):
     quantized = AlgorithmicTranscriber().transcribe(audio, 22050, tempo)
 
     assert len(raw) == len(quantized) == 1
-    assert quantized == _quantize_notes(raw, len(audio) / 22050 * tempo / 60)
+    assert quantized == quantize_melody(raw, len(audio) / 22050 * tempo / 60)
     assert any(note.onset * 4 != round(note.onset * 4) for note in raw)
     assert all(
         boundary * 4 == round(boundary * 4)
