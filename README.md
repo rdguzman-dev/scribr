@@ -164,3 +164,8 @@ Some notable areas this project could be expanded upon in future work include:
    would allow for a more transparent evaluation to determine whether this
    approach is actually competitive.
 
+## License
+
+The Scribr source code is licensed under the [MIT License](./LICENSE). The
+dataset is licensed separately under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

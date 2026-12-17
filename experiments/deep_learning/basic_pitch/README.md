@@ -78,7 +78,7 @@ the same per-epoch records.
 
 The committed `config.json` uses 10,000 training melodies and 1,000
 validation melodies for 30 epochs. The pretrained trunk uses `1e-4`,
-while the new `temporal` and `classifier` layers use
+while the new `frequency`, `temporal`, and `classifier` layers use
 `head_learning_rate = 1e-3`. The head starts from random weights, so it
 needs to move faster than the trunk. Do not freeze the trunk: it is
 small and its weights need to move toward FluidSynth timbres.

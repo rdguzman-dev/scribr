@@ -9,7 +9,11 @@ conventions:
 
 - [Architecture](docs/architecture.md)
 - [Code style](docs/code-style.md)
-- [Git](docs/git/README.md)
+- [Git branches](docs/git/branches.md)
+- [Git commits](docs/git/commits.md)
+- [Git issues](docs/git/issues.md)
+- [Git pull requests](docs/git/pull-requests.md)
+- [Git remotes](docs/git/remotes.md)
 - [Working style](docs/working-style.md)
 - [Dependencies](docs/dependencies.md)
 

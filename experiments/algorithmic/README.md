@@ -56,9 +56,10 @@ export SCRIBR_SOUNDFONT=/path/to/GeneralUser-GS.sf2
 uv run python -m experiments.algorithmic.evaluate
 ```
 
-Download the test split first if needed using the main README's setup
-instructions. The full split renders tens of thousands of WAV files, so the
-first run is slow and writes a large `artifacts/` directory. `--soundfont
+Download the test split first if needed using the setup instructions
+in [`CONTRIBUTING.md`](../../CONTRIBUTING.md). The full split renders tens
+of thousands of WAV files, so the first run is slow and writes a large
+`artifacts/` directory. `--soundfont
 PATH` overrides the environment variable. `--config PATH` selects another
 shared `ExperimentSpec` JSON configuration.
 
@@ -111,8 +112,8 @@ below automates the parameter choice.
 
 `tune.py` searches `AlgorithmicConfig` with Optuna. Each trial builds a
 config, calls `AlgorithmicTranscriber.transcribe` end to end on a screen
-subset, and returns the mean `F-measure_no_offset`. Nothing is cached or
-scored on the test split.
+subset, and returns the mean `F-measure_no_offset`. Nothing is cached to
+disk or scored on the test split.
 
 The dataset-specific fields are fixed: `sample_rate=22050`, the dataset
 pitch bounds, and `quantize=True`. Optuna suggests the rest:

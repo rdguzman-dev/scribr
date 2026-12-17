@@ -14,6 +14,8 @@ infrastructure in `common/`:
   logging.
 - `common/inference.py` scores checkpoints with `mir_eval` and writes
   `report.json` and `report.md`.
+- `common/checkpoint.py` loads a checkpoint and rebuilds its config,
+  feature extractor, and model.
 - `common/cli.py` provides the shared `train` and `evaluate` entry
   points.
 

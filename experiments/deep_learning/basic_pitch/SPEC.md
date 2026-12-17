@@ -175,8 +175,8 @@ markers = [
 
 ```text
 scripts/convert_basic_pitch.py                      # ONNX -> .npz, one-off
-src/scribr/deep_learning/basic_pitch.py             # frontend, trunk, model
-src/scribr/deep_learning/__init__.py                # export the new names
+src/scribr/deep_learning/basic_pitch/model.py       # frontend, trunk, model
+src/scribr/deep_learning/basic_pitch/__init__.py    # export the new names
 experiments/deep_learning/basic_pitch/pipeline.py   # build_features/build_model
 experiments/deep_learning/basic_pitch/config.json   # full run configuration
 experiments/deep_learning/basic_pitch/train.py      # shared CLI
@@ -185,7 +185,7 @@ experiments/deep_learning/basic_pitch/README.md     # after the first run
 tests/test_basic_pitch_frontend.py                  # kernel/shape unit tests
 tests/test_basic_pitch_model.py                     # model contract tests
 tests/test_basic_pitch_reference.py                 # golden tests, marked basic_pitch
-src/scribr/deep_learning/weights/basic_pitch_trunk.npz  # converted weights, ~70 KB
+src/scribr/deep_learning/basic_pitch/weights/basic_pitch_trunk.npz  # converted weights, ~36 KB
 ```
 
 Commit these as separate commits: conversion script and artifact, frontend,
@@ -251,14 +251,14 @@ dependencies fails on Python 3.13, see the dependency section. Unpacking to a
 does not matter.
 
 The wheel is 758,279 bytes and contains `nmp.onnx`, `nmp.tflite` and
-`nmp.mlpackage`. Only the ONNX file matters, and only the ~70 KB derived
+`nmp.mlpackage`. Only the ONNX file matters, and only the ~36 KB derived
 `.npz` is committed. If you would rather pin the download, the wheel's
 SHA-256 is
 `738adb503aae7fdfc7d1e1511aa0ce35052315f260a19531ef4c356708425db0`.
 
 ## Step 1: frontend port
 
-Implement `BasicPitchFrontend` in `src/scribr/deep_learning/basic_pitch.py`.
+Implement `BasicPitchFrontend` in `src/scribr/deep_learning/basic_pitch/model.py`.
 It registers everything as buffers, has no trainable parameters, and
 exposes the same `sample_rate`/`num_frames`/`spectrogram`/`__call__`
 surface as `LogMelSpectrogram` so it satisfies the widened protocol.
@@ -503,8 +503,8 @@ def build_model(
 - `optimization.learning_rate`: `1e-4`, not `1e-3`, for the pretrained
   trunk. The trunk is only 15,656 parameters. Set
   `optimization.head_learning_rate` to `1e-3` so the randomly initialized
-  `temporal` and `classifier` layers move faster without retuning the
-  trunk.
+  `frequency`, `temporal`, and `classifier` layers move faster without
+  retuning the trunk.
 
 Keep `class_weight_power = 0.5`, batch size 64, and the cosine schedule from
 the shared loop. Do not freeze the trunk: with 15,656 parameters freezing
@@ -706,23 +706,23 @@ def harmonic_stack(normalized, n_out=264):
 
 ## Checklist
 
-- [ ] `onnx` and `onnxruntime` in the dev dependency group, `scipy` declared
+- [x] `onnx` and `onnxruntime` in the dev dependency group, `scipy` declared
       in `[project.dependencies]`
-- [ ] the first-two-convs wiring settled against the exported ReLU tensors
+- [x] the first-two-convs wiring settled against the exported ReLU tensors
       and recorded in the conversion script
-- [ ] `scripts/convert_basic_pitch.py` writes
-      `src/scribr/deep_learning/weights/basic_pitch_trunk.npz` with shape
-      assertions and a recorded name manifest
+- [x] `scripts/convert_basic_pitch.py` writes
+      `src/scribr/deep_learning/basic_pitch/weights/basic_pitch_trunk.npz`
+      with shape assertions and a recorded name manifest
 - [ ] confirm `uv build` ships the `.npz` inside the wheel
-- [ ] `BasicPitchFrontend` with no parameters, buffer-only, sample-rate
+- [x] `BasicPitchFrontend` with no parameters, buffer-only, sample-rate
       contract matching the synthesizer
-- [ ] `BasicPitchTrunk` with `eps=1e-3` BatchNorm and the folded frontend
+- [x] `BasicPitchTrunk` with folded BatchNorm weights and the folded frontend
       affine
-- [ ] `BasicPitchPitchSequenceCNN` with `pretrained` as a constructor flag
-- [ ] Gate 1, Gate 2, Gate 3 passing, tolerances recorded in the test
+- [x] `BasicPitchPitchSequenceCNN` with `pretrained` as a constructor flag
+- [x] Gate 1, Gate 2, Gate 3 passing, tolerances recorded in the test
       docstrings
-- [ ] Unit tests for shapes, gradients, and frame counts
-- [ ] `pipeline.py`, `config.json`, `train.py`, `evaluate.py`
+- [x] Unit tests for shapes, gradients, and frame counts
+- [x] `pipeline.py`, `config.json`, `train.py`, `evaluate.py`
 - [ ] 32-example overfit test
 - [ ] 2-epoch smoke run logged to MLflow
 - [ ] Full run, then the `pretrained=False` control arm
