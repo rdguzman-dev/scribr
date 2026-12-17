@@ -1,25 +1,28 @@
-# Gemini and Qwen transcription
+# Qwen and Gemini transcription
 
 `scribr.llm.LLMTranscriber` implements the unchanged `Transcriber` protocol.
 It receives synthesized mono floating-point audio, sample rate, and tempo.
-`scribr.wav.encode_wav` encodes mono PCM16 WAV bytes in memory; the SDK sends
-these bytes inline without a temporary file or a Files API upload.
-Gemini remains the default provider. Qwen uses the same WAV encoder,
-base prompt, note-table parser, canonical `Melody`, and evaluation metrics.
+`scribr.wav.encode_wav` encodes mono PCM16 WAV bytes in memory; the request
+sends these bytes inline without a temporary file or a Files API upload.
+Qwen is the default provider. Gemini is available only when explicitly
+selected with `--provider gemini` or `LLMConfig(provider="gemini")`. Both
+providers share the same WAV encoder, note-table parser, canonical `Melody`,
+and evaluation metrics.
 
 ## Setup
 
-Run `uv sync`. Set `LLM_API_KEY` in your terminal environment to your
-Gemini Developer API key, and `LLM_MODEL` to an audio-input-capable Gemini
-model ID available to that key. `GEMINI_API_KEY` and `SCRIBR_LLM_MODEL` remain
-supported fallbacks; the `LLM_*` names take precedence when present.
-There is no hardcoded model default. `--model` overrides either environment
-variable. Keys are read only from the environment and never placed in
-configs, prompts, reports, or caches.
+Run `uv sync`. Qwen is the default, so set `QWEN_API_KEY` and `QWEN_BASE_URL`
+in your terminal environment or ignored `.env`, and set `LLM_MODEL` to an
+audio-input-capable Qwen model ID such as `qwen3.8-omni-flash`.
+`SCRIBR_LLM_MODEL` remains a supported fallback; `LLM_MODEL` takes precedence
+when present. There is no hardcoded model default. `--model` overrides either
+environment variable. Keys are read only from the environment and never
+placed in configs, prompts, reports, or caches.
 Setting variables in one terminal does not set them in other terminals.
 `.env` files are ignored by Git but are not automatically loaded.
-To load a local `.env` containing `LLM_API_KEY`, `LLM_MODEL`, and optionally
-`SCRIBR_SOUNDFONT`, use uv's explicit environment-file option:
+To load a local `.env` containing `QWEN_API_KEY`, `QWEN_BASE_URL`,
+`LLM_MODEL`, and optionally `SCRIBR_SOUNDFONT`, use uv's explicit
+environment-file option:
 
 ```bash
 uv run --env-file .env python -m experiments.llm.evaluate
@@ -27,18 +30,16 @@ uv run --env-file .env python -m experiments.llm.evaluate
 
 Use this same prefix with the evaluation options below. Do not commit `.env`.
 
-### Qwen3.8-Omni-Flash
+### Qwen3.8-Omni-Flash (default)
 
-For Qwen, configure `QWEN_API_KEY` and `QWEN_BASE_URL` in the environment
-or your ignored `.env`. Keep Gemini credentials separate. The base URL
-must match the key's region and workspace, for example
+The Qwen base URL must match the key's region and workspace, for example
 `https://WORKSPACE.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`.
 A console URL ending in `/api/v1` is normalized to `/compatible-mode/v1`
 on the same host. Credentials or query parameters in the URL are rejected.
 
 ```bash
 uv run --env-file .env python -m experiments.llm.evaluate \
-  --provider qwen --model qwen3.8-omni-flash \
+  --model qwen3.8-omni-flash \
   --config experiments/llm/validation_config.json \
   --max-examples 4 --max-attempts 1 \
   --trim-leading-silence \
@@ -51,10 +52,10 @@ The request sends inline base64 WAV audio and requests text output only.
 Model thinking settings are left at the provider default; reasoning chunks
 are ignored. Only a completed final answer is parsed and cached. A missing
 completion marker, output-limit finish, refusal, or malformed stream fails
-within the same bounded retry budget used by Gemini. Qwen uses a 7 MiB WAV
-limit to leave room for base64 under the provider's 10 MB encoded-data limit.
-Its cache includes provider, regional endpoint, model, and request settings,
-so a Gemini result is never reused for Qwen.
+within the same bounded retry budget. Qwen uses a 7 MiB WAV limit to leave
+room for base64 under the provider's 10 MB encoded-data limit. Its cache
+includes provider, regional endpoint, model, and request settings, so a
+Gemini result is never reused for Qwen.
 
 `scribr.llm.prompts` owns the full versioned text, including Qwen's file
 duration and seconds-to-beats examples. There is no provider-specific prompt
@@ -80,13 +81,25 @@ Qwen credentials are read only from `QWEN_API_KEY`; the adapter does not
 fall back to the Gemini key. Model Studio quotas and billing apply to live
 requests. The unit tests mock the HTTP stream and make no paid calls.
 
-The official `google-genai` dependency handles inline audio requests and
-provider responses. Its default HTTP transport, `httpx2`, is an explicit
+### Gemini (explicit)
+
+Select Gemini with `--provider gemini` or `LLMConfig(provider="gemini")`.
+Set `LLM_API_KEY` (falling back to `GEMINI_API_KEY`) to your Gemini Developer
+API key and `LLM_MODEL` to an audio-input-capable Gemini model ID. Keep Gemini
+credentials separate from Qwen credentials.
+
+```bash
+uv run --env-file .env python -m experiments.llm.evaluate \
+  --provider gemini --model GEMINI_MODEL_ID
+```
+
+The official `google-genai` dependency handles Gemini's inline audio requests
+and provider responses. Its default HTTP transport, `httpx2`, is an explicit
 dependency so connection failures and timeouts use the same bounded retry
-handling as HTTP errors. SDK retries are disabled so `max_attempts` is the total
-application request budget per clip. Requests use a configurable timeout,
-a minimum interval, and exponential backoff for transient HTTP failures.
-Invalid or incomplete tables also consume this same retry budget.
+handling as HTTP errors. SDK retries are disabled so `max_attempts` is the
+total application request budget per clip. Requests use a configurable
+timeout, a minimum interval, and exponential backoff for transient HTTP
+failures. Invalid or incomplete tables also consume this same retry budget.
 Authentication and other permanent HTTP errors fail immediately.
 
 ## Audio to melody
@@ -95,7 +108,7 @@ Authentication and other permanent HTTP errors fail immediately.
    tempo. Empty or exactly zero audio returns an empty `Melody` locally.
 2. Encode WAV bytes and build a prompt containing tempo, duration, and
    notation rules. No ground-truth notes, reference files, or dataset
-   attributes are supplied to Gemini.
+   attributes are supplied to the provider.
 3. Request only a CSV-like table, for example:
 
    ```text
@@ -277,7 +290,7 @@ For a four-example study (at most 16 requests with one attempt per example):
 ```bash
 for version in v0 v1-control v2-attacks v3-timing; do
   uv run --env-file .env python -m experiments.llm.evaluate \
-    --provider qwen --model qwen3.8-omni-flash \
+    --model qwen3.8-omni-flash \
     --prompt-version "$version" --run-name my-validation-01 \
     --config experiments/llm/validation_config.json \
     --artifacts-dir experiments/llm/artifacts/prompt-validation \

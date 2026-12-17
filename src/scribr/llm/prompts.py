@@ -153,7 +153,7 @@ def transcription_prompt(
     duration_beats: float,
     *,
     version: str = DEFAULT_PROMPT_VERSION,
-    provider: str = "gemini",
+    provider: str = "qwen",
 ) -> str:
     """Render the full versioned prompt using audio timing metadata only."""
     definition = get_prompt_version(version)

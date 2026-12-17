@@ -1,5 +1,5 @@
 {
-  "experiment": "llm_gemini",
+  "experiment": "llm_qwen",
   "dataset": {
     "split": "test",
     "sample_size": 4

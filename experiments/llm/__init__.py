@@ -1,1 +1,1 @@
-"""Reproducible, bounded Gemini transcription experiments."""
+"""Reproducible, bounded LLM transcription experiments."""
