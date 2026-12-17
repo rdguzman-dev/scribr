@@ -35,6 +35,8 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.delenv("SCRIBR_LLM_MODEL", raising=False)
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("QWEN_API_KEY", raising=False)
+    monkeypatch.delenv("QWEN_BASE_URL", raising=False)
     return constructor
 
 
@@ -65,7 +67,12 @@ def _client() -> MagicMock:
 
 def _config(**kwargs: object) -> LLMConfig:
     return replace(
-        LLMConfig(model="test-audio-model", min_interval_seconds=0), **kwargs
+        LLMConfig(
+            model="test-audio-model",
+            provider="gemini",
+            min_interval_seconds=0,
+        ),
+        **kwargs,
     )
 
 
@@ -230,7 +237,7 @@ def test_env_config_sdk_retry_budget_and_owned_client_close(
     monkeypatch.setenv("GEMINI_API_KEY", "offline-test-key")
     monkeypatch.setenv("SCRIBR_LLM_MODEL", "env-model")
     offline.return_value = _client()
-    transcriber = LLMTranscriber()
+    transcriber = LLMTranscriber(LLMConfig(provider="gemini"))
     assert transcriber.config.model == "env-model"
     transcriber.transcribe(_AUDIO, 100, 120)
     options = offline.call_args.kwargs
@@ -270,9 +277,12 @@ def test_generic_environment_names_take_precedence(
     monkeypatch.setenv("LLM_MODEL", "new-model")
     monkeypatch.setenv("SCRIBR_LLM_MODEL", "old-model")
     offline.return_value = _client()
-    transcriber = LLMTranscriber()
+    transcriber = LLMTranscriber(LLMConfig(provider="gemini"))
     assert transcriber.config.model == "new-model"
-    assert LLMConfig(model="explicit-model").model == "explicit-model"
+    assert (
+        LLMConfig(model="explicit-model", provider="gemini").model
+        == "explicit-model"
+    )
     transcriber.transcribe(_AUDIO, 100, 120)
     assert offline.call_args.kwargs["api_key"] == "new-offline-key"
     transcriber.close()
@@ -560,7 +570,7 @@ def test_legacy_or_corrupt_cache_metadata_never_triggers_request(
     tmp_path: Path, offline: MagicMock, sidecar: str | None
 ) -> None:
     transcriber = LLMTranscriber(_config(), cache_dir=tmp_path)
-    prompt = transcription_prompt(120, 4)
+    prompt = transcription_prompt(120, 4, provider="gemini")
     path = transcriber._cache_path(encode_wav(_AUDIO, 100), prompt)
     path.write_text(_TABLE)
     if sidecar is not None:

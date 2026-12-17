@@ -110,6 +110,7 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
         transcriber = LLMTranscriber(
             LLMConfig(
                 model="offline-model",
+                provider="gemini",
                 prompt_version=version,
                 min_interval_seconds=0,
             ),
@@ -122,7 +123,7 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
         transcriber.transcribe(waveform, 100, 120)
         assert transcriber.cache_hits == 1
         assert transcriber.last_record.prompt == transcription_prompt(
-            120, 4, version=version
+            120, 4, version=version, provider="gemini"
         )
     assert len(keys) == 4
     assert len(list(tmp_path.glob("*.txt"))) == 4
@@ -136,4 +137,11 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
     assert (
         len({request["contents"][1].inline_data.data for request in requests})
         == 1
+    )
+
+
+def test_qwen_is_the_default_provider() -> None:
+    assert LLMConfig().provider == "qwen"
+    assert transcription_prompt(120, 4) == transcription_prompt(
+        120, 4, provider="qwen"
     )

@@ -81,20 +81,22 @@ def _manifest(directory: Path, count: int = 5) -> Manifest:
 
 
 def _run(
-    monkeypatch: pytest.MonkeyPatch, source: Path, output: Path, *extra: str
+    monkeypatch: pytest.MonkeyPatch,
+    source: Path,
+    output: Path,
+    *extra: str,
+    provider: str | None = "gemini",
 ) -> None:
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "evaluate",
-            "--manifest",
-            str(source / "manifest.json"),
-            "--artifacts-dir",
-            str(output),
-            *extra,
-        ],
-    )
+    args = [
+        "evaluate",
+        "--manifest",
+        str(source / "manifest.json"),
+        "--artifacts-dir",
+        str(output),
+    ]
+    if provider is not None:
+        args.extend(("--provider", provider))
+    monkeypatch.setattr(sys, "argv", args + list(extra))
     experiment.main()
 
 
@@ -175,6 +177,8 @@ def test_config_is_capped_before_materialization(
         "argv",
         [
             "evaluate",
+            "--provider",
+            "gemini",
             "--config",
             str(config_path),
             "--max-examples",
@@ -231,7 +235,7 @@ def test_default_config_matches_baseline_synthesis() -> None:
     assert config.synthesis == algorithmic.synthesis
 
 
-def test_qwen_cli_records_provider_and_endpoint(
+def test_default_cli_records_qwen_provider_and_endpoint(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
@@ -268,12 +272,11 @@ def test_qwen_cli_records_provider_and_endpoint(
         monkeypatch,
         source,
         output,
-        "--provider",
-        "qwen",
         "--model",
         "qwen3.8-omni-flash",
         "--base-url",
         "https://ws-test.ap-southeast-1.maas.aliyuncs.com/api/v1",
+        provider=None,
     )
     report = json.loads((_latest_run(output) / "report.json").read_text())
     assert report["experiment"] == "llm_qwen"
@@ -532,7 +535,9 @@ def test_default_evaluation_uses_a_separate_validation_input_root(
     materialize = MagicMock(return_value=manifest)
     monkeypatch.setattr(experiment, "materialize", materialize)
     monkeypatch.setattr(experiment, "_DIR", tmp_path)
-    monkeypatch.setattr(sys, "argv", ["evaluate"])
+    monkeypatch.setattr(
+        sys, "argv", ["evaluate", "--provider", "gemini"]
+    )
     experiment.main()
     assert materialize.call_args.args[0].dataset == spec.dataset
     assert materialize.call_args.args[1] == directory

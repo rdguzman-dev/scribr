@@ -306,7 +306,9 @@ def test_invalid_silence_threshold(threshold: float) -> None:
 
 def test_provider_and_region_separate_cache_entries(tmp_path: Path) -> None:
     qwen_transcriber = LLMTranscriber(_config(), cache_dir=tmp_path)
-    gemini = LLMTranscriber(LLMConfig(model="test-model"), cache_dir=tmp_path)
+    gemini = LLMTranscriber(
+        LLMConfig(model="test-model", provider="gemini"), cache_dir=tmp_path
+    )
     assert qwen_transcriber._cache_path(
         b"audio", "prompt"
     ) != gemini._cache_path(b"audio", "prompt")
