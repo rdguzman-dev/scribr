@@ -14,9 +14,8 @@ monophonic, solo-instrumental audio waveform and reconstruct its underlying
 melody as a symbolic sequence of musical notes, identifying each note's pitch,
 onset (start), and offset (end).
 
-## Research Poster
-
-![Research poster](./assets/research-poster.jpg)
+For a more detailed breakdown of our methodology, experiments, and results,
+see our [research poster](./assets/research-poster.jpg).
 
 ## Example
 
@@ -38,6 +37,49 @@ representation) for songs that do not yet have an accurate transcription. For
 example, a music educator transcribing an obscure piece for their students, or a
 songwriter generating guitar tabs of one of their songs to teach a friend how to
 play it.
+
+## Results
+
+The results for each approach are summarized in the following figure:
+
+![Results Figure](./assets/results-figure.jpg)
+
+As we can see, none of the computational approaches were able to surpass the
+human baseline on either the primary or secondary metric. The algorithmic
+approach came remarkably close on `F-measure_no_offset`, but it still fell
+several points short. The deep learning approach performed modestly on
+`F-measure_no_offset`, but did quite poorly on offset-aware `F-measure`. This
+partially stems from lack of time and computational resources, as the model was
+still improving (albeit slowly) at the end of its training, but we had to cut it
+off at epoch 30 and evaluate it with its best performing weights up until that
+point. The LLM-based approach did very poorly across both metrics, barely
+scoring a few points and sitting firmly in last place.
+
+### Inference Times
+
+The inference times for each approach are summarized in the following figure:
+
+![Inference time figure](./assets/inference-time-figure.jpg)
+
+Although the human baseline had the best evaluation scores, it came at the cost
+of transcription time. Compared to the fastest computational approach, the human
+transcriber was over 10,000 times slower on average. Remarkably, the deep
+learning approach turned out to be the fastest of the three computational
+approaches, being (on average) over 7 times faster than the algorithmic approach
+and over 500 times faster than the LLM approach.
+
+### Key Takeaways
+
+1. The algorithmic signal processing approach remains the only competitive
+   computational approach, landing within a few points of the human baseline
+   when it came to `F-measure_no_offset`.
+2. The deep learning approach showed potential, but its performance remained
+   below that of the algorithmic approach. Further experimentation with training
+   duration, dataset size, and model architecture would help determine whether
+   it can become competitive.
+3. Humans remain far ahead when it comes to offset-aware `F-measure`, indicating
+   a significant gap in the offset detection and note segmentation capabilities
+   of our computational approaches.
 
 ## Methodology
 
@@ -92,49 +134,6 @@ offset in quarter-note beats. We also explored a few prompt optimizations, but
 found that the model's performance was overly sensitive to neutral wording
 changes, so we kept the original prompt as-is to avoid additional noise in the
 evaluations.
-
-## Results
-
-The results for each approach are summarized in the following figure:
-
-![Results Figure](./assets/results-figure.jpg)
-
-As we can see, none of the computational approaches were able to surpass the
-human baseline on either the primary or secondary metric. The algorithmic
-approach came remarkably close on `F-measure_no_offset`, but it still fell
-several points short. The deep learning approach performed modestly on
-`F-measure_no_offset`, but did quite poorly on offset-aware `F-measure`. This
-partially stems from lack of time and computational resources, as the model was
-still improving (albeit slowly) at the end of its training, but we had to cut it
-off at epoch 30 and evaluate it with its best performing weights up until that
-point. The LLM-based approach did very poorly across both metrics, barely
-scoring a few points and sitting firmly in last place.
-
-### Inference Times
-
-The inference times for each approach are summarized in the following figure:
-
-![Inference time figure](./assets/inference-time-figure.jpg)
-
-Although the human baseline had the best evaluation scores, it came at the cost
-of transcription time. Compared to the fastest computational approach, the human
-transcriber was over 10,000 times slower on average. Remarkably, the deep
-learning approach turned out to be the fastest of the three computational
-approaches, being (on average) over 7 times faster than the algorithmic approach
-and over 500 times faster than the LLM approach.
-
-### Key Takeaways
-
-1. The algorithmic signal processing approach remains the only competitive
-   computational approach, landing within a few points of the human baseline
-   when it came to `F-measure_no_offset`.
-2. The deep learning approach showed potential, but its performance remained
-   below that of the algorithmic approach. Further experimentation with training
-   duration, dataset size, and model architecture would help determine whether
-   it can become competitive.
-3. Humans remain far ahead when it comes to offset-aware `F-measure`, indicating
-   a significant gap in the offset detection and note segmentation capabilities
-   of our computational approaches.
 
 ## Limitations
 
