@@ -419,8 +419,3 @@ def _segment_notes(
                 )
 
     return Melody(tuple(notes))
-
-
-# Keep the old private name for callers that imported the algorithmic
-# helper before the quantization rule moved to the representation package.
-_quantize_notes = quantize_melody
