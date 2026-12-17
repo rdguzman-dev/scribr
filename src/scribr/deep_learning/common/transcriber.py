@@ -1,7 +1,7 @@
 """`Transcriber` backed by a per-step pitch-sequence classifier.
 
-Inference is three steps: extract natural-length log-mel features from
-the audio, stretch them onto the tempo grid the model was trained on,
+Inference is three steps: extract natural-length features from the
+audio, stretch them onto the tempo grid the model was trained on,
 and decode the per-step class predictions with the dataset codec. The
 model only ever sees the training feature layout.
 """

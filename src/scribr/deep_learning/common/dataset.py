@@ -19,7 +19,7 @@ from .targets import pitch_sequence_to_classes
 
 
 class SynthesizedMelodyDataset(Dataset):
-    """Yield `(log-mel features, target classes)` pairs.
+    """Yield `(features, target classes)` pairs.
 
     Args:
         examples: Decoded melodies to train or evaluate on.
