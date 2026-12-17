@@ -70,7 +70,7 @@ def test_missing_data_gives_actionable_error(tmp_path: Path) -> None:
 
     assert str(tmp_path / "train") in message
     assert "download script" in message
-    assert "README.md" in message
+    assert "CONTRIBUTING.md" in message
 
 
 def test_max_examples_limits_the_stream(data_root: Path) -> None:

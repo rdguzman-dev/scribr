@@ -202,5 +202,5 @@ def _missing_split_message(split_dir: Path, split: str) -> str:
     return (
         f"No .tfrecord shards found in {split_dir} for the {split!r} split.\n"
         "Download the dataset and place the shards in the expected directory, "
-        "or run the dataset download script. See README.md for details."
+        "or run the dataset download script. See CONTRIBUTING.md for details."
     )

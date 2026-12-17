@@ -1,10 +1,11 @@
 """Train the log-mel CNN and track the run with MLflow.
 
 One run trains one model. Training audio is synthesized on the fly from
-the piano program by default and the model is scored every epoch on a
-fixed validation slice, with the full `mir_eval` suite replayed on every
-evaluation instrument. Checkpoints and the epoch history are written to
-the run's artifacts directory and logged to MLflow.
+the configured training instruments round-robin and the model is scored
+every epoch on a fixed validation slice, with the full `mir_eval` suite
+replayed on every evaluation instrument. Checkpoints and the epoch
+history are written to the run's artifacts directory and logged to
+MLflow.
 """
 
 from pathlib import Path
