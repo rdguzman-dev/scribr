@@ -344,7 +344,7 @@ and the Basic Pitch transfer-learning experiment lives in
 shared training infrastructure. The algorithmic approach is implemented by
 `AlgorithmicTranscriber`; see [`experiments/algorithmic`](experiments/algorithmic/README.md) for evaluation and a
 direct comparison with the human baseline. `LLMTranscriber` uses
-Qwen or Gemeini audio input and the shared CSV-like note-table format; see
+Qwen or Gemini audio input and the shared CSV-like note-table format; see
 [`experiments/llm`](experiments/llm/README.md) for credentials, caching, evaluation limits, and offline
 tests. LLM prompt development uses immutable versions on the validation split,
 preserves each run, and compares saved outputs offline; see
