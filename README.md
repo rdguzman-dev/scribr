@@ -14,7 +14,7 @@ monophonic, solo-instrumental audio waveform and reconstruct its underlying
 melody as a symbolic sequence of musical notes, identifying each note's pitch,
 onset (start), and offset (end).
 
-## Project Resources
+## Research Poster
 
 ![Research poster](./assets/research-poster.jpg)
 
@@ -39,8 +39,6 @@ example, a music educator transcribing an obscure piece for their students, or a
 songwriter generating guitar tabs of one of their songs to teach a friend how to
 play it.
 
----
-
 ## Methodology
 
 ### Dataset
@@ -58,8 +56,6 @@ secondary metric. Specifically, we report our aggregate metrics as the
 unweighted mean over melodies, where each melody counts once regardless of how
 many notes it has. A predicted note is scored as correct if its pitch, onset,
 and (in the case of offset-aware `F-measure`) offset match a reference note.
-
----
 
 ## Approaches
 
@@ -96,8 +92,6 @@ offset in quarter-note beats. We also explored a few prompt optimizations, but
 found that the model's performance was overly sensitive to neutral wording
 changes, so we kept the original prompt as-is to avoid additional noise in the
 evaluations.
-
----
 
 ## Results
 
@@ -141,8 +135,6 @@ and over 500 times faster than the LLM approach.
 3. Humans remain far ahead when it comes to offset-aware `F-measure`, indicating
    a significant gap in the offset detection and note segmentation capabilities
    of our computational approaches.
-
----
 
 ## Limitations
 
