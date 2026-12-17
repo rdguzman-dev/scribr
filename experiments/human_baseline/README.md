@@ -161,6 +161,45 @@ release tails make offset-aware scores noisy. To score an incomplete set
 anyway, pass `--partial`; the report then lists the missing and unparseable
 files instead of failing.
 
+## Render examples and error overlays
+
+Two optional scripts generate the figures used in reports and posters. They
+need `verovio` and `cairosvg` in addition to the project environment, so run
+them through `uv run --with`:
+
+```bash
+uv run --with verovio --with cairosvg python -m \
+  experiments.human_baseline.render_example
+```
+
+`render_example.py` renders the input log-mel spectrogram and expected sheet
+music for one manifest example (default `8024-piano`). It writes
+`<id>__input-logmel.png`, `<id>__expected-sheet.svg`,
+`<id>__expected-sheet.png`, and `<id>__input-output.png` to
+`artifacts/error-overlays/` by default. Pass `--example-id` to choose another
+example or `--output-dir` to change the destination.
+
+```bash
+uv run --with verovio --with cairosvg python -m \
+  experiments.human_baseline.render_errors --approach all
+```
+
+`render_errors.py` renders the reference melody with missing notes in blue
+and extra predicted notes in red. The default example is `819-electric_guitar`;
+`--approach` accepts `human`, `pyin`, `logmel`, `qwen`, or `all` and can be
+repeated. By default notes match on onset and pitch only; pass
+`--match-offsets` to include offsets. Outputs are `<id>__<approach>.svg` and
+`<id>__<approach>.png` under `artifacts/error-overlays/`, with `logmel`
+written as `logmel-cnn`. The script loads the algorithmic parameters from
+`artifacts/human-baseline/report.json`, the log-mel checkpoint from the tuning
+run, and Qwen predictions from `results/human_baseline_20/predictions/`.
+`--algorithmic-report`, `--logmel-checkpoint`, and `--qwen-predictions` override
+those defaults.
+
+`musicxml.py` builds the MusicXML document and renders it with `verovio` and
+`cairosvg`; `paths.py` holds the default manifest, transcriptions, and output
+paths shared by both scripts.
+
 ## Results
 
 The final 20-example subset is fully transcribed. Its report is committed as

@@ -9,8 +9,8 @@ supervised deep learning approaches, and LLM transcribers:
 - `scribr.data` streams the TFRecord dataset on demand.
 - `scribr.synthesis` renders a `Melody` to audio with FluidSynth.
 - `scribr.algorithmic` estimates notes with pYIN and spectral onset detection.
-- `scribr.llm` sends in-memory WAV audio to Gemini or Qwen and validates
-  note tables.
+- `scribr.llm` sends in-memory WAV audio to Qwen (the default) or Gemini
+  and validates note tables.
 - `scribr.deep_learning` trains per-step pitch-sequence models and
   exposes them through `Transcriber`. Shared dataset, target, and
   transcription code lives in `common/`, and each architecture has its
@@ -58,6 +58,7 @@ data/raw/4-bars-monophonic/
 ```
 
 The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Scribr's source code is licensed under the [MIT License](LICENSE).
 
 **Dataset:** Pettenò, Matteo. *4 Bars Monophonic Melodies Dataset (Pitch
 Sequence)*. Zenodo, 2024. [doi:10.5281/zenodo.13369389](https://doi.org/10.5281/zenodo.13369389)
