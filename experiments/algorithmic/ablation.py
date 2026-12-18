@@ -19,15 +19,17 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from experiments.algorithmic.source import (
+    add_source_arguments,
+    resolve_source,
+)
 from experiments.common.json import read_json, write_json
 from experiments.common.markdown import format_score, markdown_table
-from experiments.common.materialize import Manifest, materialize
 from experiments.common.report import (
     common_metadata_rows,
     metric_option_rows,
 )
 from experiments.common.scoring import ExperimentEvaluation
-from experiments.common.spec import ExperimentSpec
 from experiments.common.tracking import git_commit
 from experiments.common.transcription import (
     Recording,
@@ -36,9 +38,6 @@ from experiments.common.transcription import (
 )
 from scribr.algorithmic import AlgorithmicConfig, AlgorithmicTranscriber
 from scribr.transcription import Transcriber
-
-_DIR = Path(__file__).resolve().parent
-_ARTIFACTS_DIR = _DIR / "artifacts"
 
 PRIMARY_METRIC = "F-measure_no_offset"
 SECONDARY_METRIC = "F-measure"
@@ -408,27 +407,13 @@ def _format_delta(value: float | None) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group()
-    source.add_argument("--config", type=Path)
-    source.add_argument(
-        "--manifest",
-        type=Path,
-        help="compare on the exact materialized human-baseline audio",
-    )
-    parser.add_argument("--soundfont", type=Path)
-    parser.add_argument(
-        "--parameters",
-        type=Path,
-        help=(
+    add_source_arguments(
+        parser,
+        manifest_help="compare on the exact materialized human-baseline audio",
+        parameters_help=(
             "JSON mapping of shared AlgorithmicConfig parameters; "
             "`quantize` is set per arm"
         ),
-    )
-    parser.add_argument(
-        "--artifacts-dir",
-        type=Path,
-        default=_ARTIFACTS_DIR,
-        help="directory for materialized artifacts and reports",
     )
     parser.add_argument(
         "--verbose",
@@ -440,18 +425,12 @@ def main() -> None:
         **read_json(args.parameters) if args.parameters else {}
     )
     artifacts_dir = args.artifacts_dir
-
-    if args.manifest:
-        manifest = Manifest.load(args.manifest)
-        spec = manifest.config
-        source_dir = args.manifest.parent
-
-    else:
-        spec = ExperimentSpec.load(args.config or _DIR / "config.json")
-        manifest = materialize(
-            spec, artifacts_dir, soundfont_path=args.soundfont
-        )
-        source_dir = artifacts_dir
+    manifest, spec, source_dir = resolve_source(
+        manifest=args.manifest,
+        config=args.config,
+        artifacts_dir=artifacts_dir,
+        soundfont=args.soundfont,
+    )
 
     recordings = list(load_recordings(manifest, source_dir))
     result = run_ablation(

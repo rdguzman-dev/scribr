@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from experiments.algorithmic import ablation
+from experiments.algorithmic import ablation, source
 from experiments.algorithmic import evaluate as experiment
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.spec import DatasetSpec, ExperimentSpec, SynthesisSpec
@@ -179,7 +179,7 @@ def test_cli_materializes_config_and_scores(tmp_path, monkeypatch):
         "AlgorithmicTranscriber",
         _stub_transcriber(reference),
     )
-    monkeypatch.setattr(experiment, "materialize", fake_materialize)
+    monkeypatch.setattr(source, "materialize", fake_materialize)
     monkeypatch.setattr(
         sys,
         "argv",

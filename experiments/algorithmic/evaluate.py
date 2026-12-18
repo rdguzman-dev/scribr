@@ -2,46 +2,30 @@
 
 import argparse
 from dataclasses import asdict
-from pathlib import Path
 
 import librosa
 import numpy as np
 
+from experiments.algorithmic.source import (
+    add_source_arguments,
+    resolve_source,
+)
 from experiments.common.json import read_json
-from experiments.common.materialize import Manifest, materialize
 from experiments.common.predictions import TextPredictions
 from experiments.common.report import write_report
-from experiments.common.spec import ExperimentSpec
 from experiments.common.transcription import (
     load_recordings,
     score_recordings,
 )
 from scribr.algorithmic import AlgorithmicConfig, AlgorithmicTranscriber
 
-_DIR = Path(__file__).resolve().parent
-_ARTIFACTS_DIR = _DIR / "artifacts"
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    source = parser.add_mutually_exclusive_group()
-    source.add_argument("--config", type=Path)
-    source.add_argument(
-        "--manifest",
-        type=Path,
-        help="score the exact materialized human-baseline audio",
-    )
-    parser.add_argument("--soundfont", type=Path)
-    parser.add_argument(
-        "--parameters",
-        type=Path,
-        help="JSON mapping of AlgorithmicConfig parameters",
-    )
-    parser.add_argument(
-        "--artifacts-dir",
-        type=Path,
-        default=_ARTIFACTS_DIR,
-        help="directory for materialized artifacts and reports",
+    add_source_arguments(
+        parser,
+        manifest_help="score the exact materialized human-baseline audio",
+        parameters_help="JSON mapping of AlgorithmicConfig parameters",
     )
     args = parser.parse_args()
 
@@ -50,18 +34,12 @@ def main() -> None:
     )
     transcriber = AlgorithmicTranscriber(config)
     artifacts_dir = args.artifacts_dir
-
-    if args.manifest:
-        manifest = Manifest.load(args.manifest)
-        spec = manifest.config
-        source_dir = args.manifest.parent
-
-    else:
-        spec = ExperimentSpec.load(args.config or _DIR / "config.json")
-        manifest = materialize(
-            spec, artifacts_dir, soundfont_path=args.soundfont
-        )
-        source_dir = artifacts_dir
+    manifest, spec, source_dir = resolve_source(
+        manifest=args.manifest,
+        config=args.config,
+        artifacts_dir=artifacts_dir,
+        soundfont=args.soundfont,
+    )
 
     recordings = load_recordings(manifest, source_dir)
     evaluation, estimates = score_recordings(
