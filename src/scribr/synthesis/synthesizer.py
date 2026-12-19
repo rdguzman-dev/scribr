@@ -173,7 +173,7 @@ class Synthesizer:
             rendered_frames = 0
 
             for time_seconds, kind, pitch in events:
-                target_frame = int(round(time_seconds * self.sample_rate))
+                target_frame = round(time_seconds * self.sample_rate)
                 frames = max(0, target_frame - rendered_frames)
 
                 if frames > 0:
@@ -188,8 +188,8 @@ class Synthesizer:
                 else:
                     synth.noteoff(self.midi_channel, pitch)
 
-            tail_frames = int(
-                round(self.release_tail_seconds * self.sample_rate)
+            tail_frames = round(
+                self.release_tail_seconds * self.sample_rate
             )
 
             if tail_frames > 0:

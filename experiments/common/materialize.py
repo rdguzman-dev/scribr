@@ -289,31 +289,34 @@ def _select_examples(
     sample is stratified by instrument. Without a seed, the leading
     records are selected.
     """
-    if spec.sample_size is None:
+    sample_size = spec.sample_size
+    if sample_size is None:
         return list(enumerate(dataset))
 
     if spec.sampling == "reservoir":
+        if spec.seed is None:
+            raise ValueError("reservoir sampling requires a seed")
         return reservoir_sample(
-            enumerate(dataset), spec.sample_size, seed=spec.seed
+            enumerate(dataset), sample_size, seed=spec.seed
         )
 
     if spec.sampling == "prefix" or spec.seed is None:
-        selected = list(islice(enumerate(dataset), spec.sample_size))
+        selected = list(islice(enumerate(dataset), sample_size))
     else:
         candidates = list(enumerate(dataset))
 
-        if len(candidates) >= spec.sample_size:
+        if len(candidates) >= sample_size:
             indices = random.Random(spec.seed).sample(
-                range(len(candidates)), spec.sample_size
+                range(len(candidates)), sample_size
             )
             return [candidates[index] for index in indices]
 
         selected = candidates
 
-    if len(selected) < spec.sample_size:
+    if len(selected) < sample_size:
         raise ValueError(
             f"{spec.split!r} split contains only {len(selected)} "
-            f"example(s); sample_size is {spec.sample_size}"
+            f"example(s); sample_size is {sample_size}"
         )
 
     return selected

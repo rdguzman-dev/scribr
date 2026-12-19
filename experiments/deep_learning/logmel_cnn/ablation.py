@@ -20,7 +20,7 @@ import argparse
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from experiments.common.json import write_json
@@ -471,7 +471,7 @@ def main() -> None:
         optimization=replace(config.optimization, epochs=args.epochs),
     )
     run_name = args.run_name or (
-        f"class-weight-ablation-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
+        f"class-weight-ablation-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     )
     artifacts_dir = args.artifacts_dir or _ARTIFACTS_DIR / run_name
 

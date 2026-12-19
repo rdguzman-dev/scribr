@@ -45,7 +45,7 @@ DEFAULT_DROPOUT = 0.1
 # positive shifts toward lower bin indices, so a positive shift zero-fills
 # the high-frequency end of the stack.
 HARMONIC_SHIFTS = tuple(
-    int(round(BINS_PER_OCTAVE * np.log2(harmonic)))
+    round(BINS_PER_OCTAVE * np.log2(harmonic))
     for harmonic in (0.5, 1, 2, 3, 4, 5, 6, 7)
 )
 
@@ -59,12 +59,11 @@ def _load_weights() -> dict[str, np.ndarray]:
     )
 
     try:
-        with resource.open("rb") as handle:
-            with np.load(handle) as archive:
-                return {
-                    name: np.array(archive[name])
-                    for name in archive.files
-                }
+        with resource.open("rb") as handle, np.load(handle) as archive:
+            return {
+                name: np.array(archive[name])
+                for name in archive.files
+            }
 
     except FileNotFoundError as error:
         raise FileNotFoundError(
@@ -199,6 +198,13 @@ class BasicPitchFrontend(nn.Module):
             natural length. Basic Pitch is fully convolutional in time,
             so the experiment uses `None`.
     """
+
+    basis_real: Tensor
+    basis_imag: Tensor
+    lowpass: Tensor
+    sqrt_lengths: Tensor
+    scale: Tensor
+    shift: Tensor
 
     def __init__(
         self,

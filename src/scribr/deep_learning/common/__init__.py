@@ -18,12 +18,12 @@ from .targets import (
 from .transcriber import DeepLearningTranscriber
 
 __all__ = [
-    "DeepLearningTranscriber",
-    "FeatureExtractor",
     "HOLD_CLASS",
     "NOTE_OFF_CLASS",
     "NUM_CLASSES",
     "NUM_PITCH_CLASSES",
+    "DeepLearningTranscriber",
+    "FeatureExtractor",
     "SynthesizedMelodyDataset",
     "class_to_token",
     "class_weights",

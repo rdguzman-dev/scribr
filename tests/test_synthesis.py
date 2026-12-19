@@ -8,6 +8,7 @@ at a real SoundFont and the system FluidSynth library is installed.
 import sys
 import types
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -18,7 +19,7 @@ from scribr.synthesis.synthesizer import SOUNDFONT_ENV_VAR, Synthesizer
 
 
 class FakeSynth:
-    instances: list["FakeSynth"] = []
+    instances: ClassVar[list["FakeSynth"]] = []
 
     def __init__(self, *, gain: float, samplerate: float) -> None:
         self.gain = gain

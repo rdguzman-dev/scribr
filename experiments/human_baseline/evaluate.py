@@ -3,13 +3,6 @@
 import argparse
 from pathlib import Path
 
-from scribr.evaluation import (
-    DEFAULT_OFFSET_MIN_TOLERANCE_SECONDS,
-    DEFAULT_OFFSET_RATIO,
-    DEFAULT_ONSET_TOLERANCE_SECONDS,
-    DEFAULT_PITCH_TOLERANCE_CENTS,
-)
-
 from experiments.common.artifacts import load_reference
 from experiments.common.materialize import Manifest
 from experiments.common.predictions import (
@@ -18,6 +11,12 @@ from experiments.common.predictions import (
 )
 from experiments.common.report import write_report
 from experiments.common.scoring import evaluate_predictions
+from scribr.evaluation import (
+    DEFAULT_OFFSET_MIN_TOLERANCE_SECONDS,
+    DEFAULT_OFFSET_RATIO,
+    DEFAULT_ONSET_TOLERANCE_SECONDS,
+    DEFAULT_PITCH_TOLERANCE_CENTS,
+)
 
 _DIR = Path(__file__).resolve().parent
 _ARTIFACTS_DIR = _DIR / "artifacts"

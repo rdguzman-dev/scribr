@@ -356,7 +356,7 @@ def _completed_trials(study: optuna.Study) -> tuple[TunedTrial, ...]:
 
 
 def _log_screen_trial(
-    trial: optuna.Trial,
+    trial: optuna.trial.FrozenTrial,
     *,
     experiment: str,
     tracking_uri: str | Path,
@@ -527,7 +527,9 @@ def run_tuning(
         )
         study.enqueue_trial(_default_trial_params())
 
-        def log_screen(study: optuna.Study, trial: optuna.Trial) -> None:
+        def log_screen(
+            study: optuna.Study, trial: optuna.trial.FrozenTrial
+        ) -> None:
             _log_screen_trial(
                 trial,
                 experiment=EXPERIMENT,

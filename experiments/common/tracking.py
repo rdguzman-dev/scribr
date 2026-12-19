@@ -16,7 +16,7 @@ from typing import Any
 # once per `DataLoader` worker process.
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "true")
 
-import mlflow  # noqa: E402
+import mlflow
 
 # Repository root, used for the default store and git metadata tags.
 _REPOSITORY = Path(__file__).resolve().parents[2]
@@ -33,7 +33,7 @@ def start_run(
     tracking_uri: str | Path = DEFAULT_TRACKING_URI,
     tags: Mapping[str, str] | None = None,
     nested: bool = False,
-) -> Generator[mlflow.ActiveRun, None, None]:
+) -> Generator[mlflow.ActiveRun]:
     """Track one training or evaluation run against a local store.
 
     Args:

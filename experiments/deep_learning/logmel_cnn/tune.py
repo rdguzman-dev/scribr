@@ -22,7 +22,7 @@ import csv
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -1192,37 +1192,47 @@ def _markdown(
             (
                 (
                     "Stage 1",
-                    "class_weight_power "
-                    f"{list(CLASS_WEIGHT_POWERS)}, learning_rate "
-                    f"{list(LEARNING_RATES)}; "
-                    f"{STAGE1_TRAIN_EXAMPLES} train, "
-                    f"{STAGE1_VALIDATION_EXAMPLES} validation, "
-                    f"{STAGE1_EPOCHS} epochs",
+                    (
+                        "class_weight_power "
+                        f"{list(CLASS_WEIGHT_POWERS)}, learning_rate "
+                        f"{list(LEARNING_RATES)}; "
+                        f"{STAGE1_TRAIN_EXAMPLES} train, "
+                        f"{STAGE1_VALIDATION_EXAMPLES} validation, "
+                        f"{STAGE1_EPOCHS} epochs"
+                    ),
                 ),
                 (
                     "Stage 2",
-                    f"dropout {list(DROPOUTS)}, weight_decay "
-                    f"{list(WEIGHT_DECAYS)}; "
-                    f"{STAGE2_TRAIN_EXAMPLES} train, "
-                    f"{STAGE2_VALIDATION_EXAMPLES} validation, "
-                    f"{STAGE2_EPOCHS} epochs",
+                    (
+                        f"dropout {list(DROPOUTS)}, weight_decay "
+                        f"{list(WEIGHT_DECAYS)}; "
+                        f"{STAGE2_TRAIN_EXAMPLES} train, "
+                        f"{STAGE2_VALIDATION_EXAMPLES} validation, "
+                        f"{STAGE2_EPOCHS} epochs"
+                    ),
                 ),
                 (
                     "Representation",
-                    f"hop_length {list(HOP_LENGTHS)}, n_mels "
-                    f"{list(N_MELS)}",
+                    (
+                        f"hop_length {list(HOP_LENGTHS)}, n_mels "
+                        f"{list(N_MELS)}"
+                    ),
                 ),
                 (
                     "Final",
-                    f"{FINAL_TRAIN_EXAMPLES} train, "
-                    f"{FINAL_VALIDATION_EXAMPLES} validation, "
-                    f"{FINAL_EPOCHS} epochs",
+                    (
+                        f"{FINAL_TRAIN_EXAMPLES} train, "
+                        f"{FINAL_VALIDATION_EXAMPLES} validation, "
+                        f"{FINAL_EPOCHS} epochs"
+                    ),
                 ),
                 (
                     "Fixed",
-                    f"channels, batch size, gradient clip, class "
-                    f"weights, synthesis, evaluation instruments; "
-                    f"metric_examples={METRIC_EXAMPLES}",
+                    (
+                        "channels, batch size, gradient clip, class "
+                        "weights, synthesis, evaluation instruments; "
+                        f"metric_examples={METRIC_EXAMPLES}"
+                    ),
                 ),
             ),
         ),
@@ -1283,10 +1293,12 @@ def _markdown(
             ),
         ),
         "",
-        "The baseline trained on piano only and used the old "
-        "128-example metric pass. The tuned search row uses the same "
-        "fixed 256-example validation subset as every trial. The final "
-        "run below uses the larger 1,000-example validation set.",
+        (
+            "The baseline trained on piano only and used the old "
+            "128-example metric pass. The tuned search row uses the same "
+            "fixed 256-example validation subset as every trial. The final "
+            "run below uses the larger 1,000-example validation set."
+        ),
         "",
         "## Final validation and test",
         "",
@@ -1332,8 +1344,10 @@ def _markdown(
                     ),
                 ),
                 "",
-                "The test split is scored once, after the config is "
-                "frozen.",
+                (
+                    "The test split is scored once, after the config is "
+                    "frozen."
+                ),
                 "",
             ]
         )
@@ -1441,7 +1455,7 @@ def main() -> None:
 
     config = TrainingConfig.load(args.config)
     run_name = args.run_name or (
-        f"logmel-cnn-tuning-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
+        f"logmel-cnn-tuning-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     )
     artifacts_dir = args.artifacts_dir or _ARTIFACTS_DIR / run_name
 

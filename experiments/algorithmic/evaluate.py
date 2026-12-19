@@ -1,9 +1,9 @@
 """Evaluate the algorithmic transcriber on a split or a baseline manifest."""
 
 import argparse
+import importlib.metadata
 from dataclasses import asdict
 
-import librosa
 import numpy as np
 
 from experiments.algorithmic.source import (
@@ -59,7 +59,7 @@ def main() -> None:
             "source": provenance,
         },
         package_versions={
-            "librosa": librosa.__version__,
+            "librosa": importlib.metadata.version("librosa"),
             "numpy": np.__version__,
         },
     )

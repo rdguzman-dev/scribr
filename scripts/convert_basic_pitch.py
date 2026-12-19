@@ -438,7 +438,9 @@ def write_archive(
     """Write the weight arrays to `output` and return its path."""
     path = Path(output)
     path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, **weights)
+    # NumPy's stub treats every keyword as a possible `allow_pickle` override.
+    arrays: dict[str, Any] = dict(weights)
+    np.savez_compressed(path, **arrays)
 
     return path
 
