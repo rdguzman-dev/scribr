@@ -589,19 +589,12 @@ def _completed_trial(
     if record is None:
         return None
 
-    return TrialResult(
-        trial=trial,
+    return _result_from_record(
+        trial,
+        record,
         run_name=run_name,
         artifacts_dir=artifacts_dir,
         checkpoint=checkpoint,
-        score=_finite_score(record["metrics"].get(PRIMARY_METRIC)),
-        best_epoch=int(record["epoch"]),
-        per_instrument={
-            instrument: _finite_score(metrics.get(PRIMARY_METRIC))
-            for instrument, metrics in record.get(
-                "per_instrument", {}
-            ).items()
-        },
         config=config,
     )
 
@@ -631,30 +624,51 @@ def _train_trial(
         synthesizer_factory=synthesizer_factory,
     )
     record = _best_record(training.history)
-    score = (
-        _finite_score(record["metrics"].get(PRIMARY_METRIC))
-        if record is not None
-        else _finite_score(training.best_metric)
-    )
-    per_instrument = (
-        {
-            instrument: _finite_score(metrics.get(PRIMARY_METRIC))
-            for instrument, metrics in record.get(
-                "per_instrument", {}
-            ).items()
-        }
-        if record is not None
-        else {}
-    )
+
+    if record is not None:
+        return _result_from_record(
+            trial,
+            record,
+            run_name=training.run_name,
+            artifacts_dir=training.artifacts_dir,
+            checkpoint=training.best_checkpoint,
+            config=config,
+        )
 
     return TrialResult(
         trial=trial,
         run_name=training.run_name,
         artifacts_dir=training.artifacts_dir,
         checkpoint=training.best_checkpoint,
-        score=score,
-        best_epoch=int(record["epoch"]) if record is not None else 0,
-        per_instrument=per_instrument,
+        score=_finite_score(training.best_metric),
+        best_epoch=0,
+        per_instrument={},
+        config=config,
+    )
+
+
+def _result_from_record(
+    trial: Trial,
+    record: Mapping[str, Any],
+    *,
+    run_name: str,
+    artifacts_dir: Path,
+    checkpoint: Path,
+    config: TrainingConfig,
+) -> TrialResult:
+    return TrialResult(
+        trial=trial,
+        run_name=run_name,
+        artifacts_dir=artifacts_dir,
+        checkpoint=checkpoint,
+        score=_finite_score(record["metrics"].get(PRIMARY_METRIC)),
+        best_epoch=int(record["epoch"]),
+        per_instrument={
+            instrument: _finite_score(metrics.get(PRIMARY_METRIC))
+            for instrument, metrics in record.get(
+                "per_instrument", {}
+            ).items()
+        },
         config=config,
     )
 
@@ -1043,9 +1057,30 @@ def write_tuning_report(
     return json_path, markdown_path, csv_path
 
 
-def _trial_data(result: TrialResult) -> dict[str, Any]:
-    parameters = result.trial.parameters
+def _parameter_values(
+    parameters: TrialParameters,
+) -> dict[str, float | int]:
+    return {
+        "class_weight_power": parameters.class_weight_power,
+        "learning_rate": parameters.learning_rate,
+        "min_learning_rate": parameters.min_learning_rate,
+        "dropout": parameters.dropout,
+        "weight_decay": parameters.weight_decay,
+        "hop_length": parameters.hop_length,
+        "n_mels": parameters.n_mels,
+    }
 
+
+def _formatted_parameters(
+    parameters: TrialParameters,
+) -> dict[str, str]:
+    return {
+        name: f"{value:g}" if isinstance(value, float) else str(value)
+        for name, value in _parameter_values(parameters).items()
+    }
+
+
+def _trial_data(result: TrialResult) -> dict[str, Any]:
     return {
         "stage": result.trial.stage,
         "name": result.trial.name,
@@ -1055,15 +1090,7 @@ def _trial_data(result: TrialResult) -> dict[str, Any]:
         "best_epoch": result.best_epoch,
         "score": result.score,
         "per_instrument": dict(result.per_instrument),
-        "parameters": {
-            "class_weight_power": parameters.class_weight_power,
-            "learning_rate": parameters.learning_rate,
-            "min_learning_rate": parameters.min_learning_rate,
-            "dropout": parameters.dropout,
-            "weight_decay": parameters.weight_decay,
-            "hop_length": parameters.hop_length,
-            "n_mels": parameters.n_mels,
-        },
+        "parameters": _parameter_values(result.trial.parameters),
     }
 
 
@@ -1072,16 +1099,13 @@ def _write_trials_csv(path: Path, result: TuningResult) -> None:
         instrument.value
         for instrument in result.chosen_config.evaluation_instruments
     ]
+    parameter_fields = tuple(
+        _parameter_values(result.chosen.trial.parameters)
+    )
     fieldnames = [
         "stage",
         "trial",
-        "class_weight_power",
-        "learning_rate",
-        "min_learning_rate",
-        "dropout",
-        "weight_decay",
-        "hop_length",
-        "n_mels",
+        *parameter_fields,
         "best_epoch",
         PRIMARY_METRIC,
         *instruments,
@@ -1092,18 +1116,11 @@ def _write_trials_csv(path: Path, result: TuningResult) -> None:
         writer.writeheader()
 
         for trial in result.trials:
-            parameters = trial.trial.parameters
             writer.writerow(
                 {
                     "stage": trial.trial.stage,
                     "trial": trial.trial.name,
-                    "class_weight_power": parameters.class_weight_power,
-                    "learning_rate": parameters.learning_rate,
-                    "min_learning_rate": parameters.min_learning_rate,
-                    "dropout": parameters.dropout,
-                    "weight_decay": parameters.weight_decay,
-                    "hop_length": parameters.hop_length,
-                    "n_mels": parameters.n_mels,
+                    **_parameter_values(trial.trial.parameters),
                     "best_epoch": trial.best_epoch,
                     PRIMARY_METRIC: trial.score,
                     **{
@@ -1129,6 +1146,28 @@ def _markdown(
         name: result.test_per_instrument.get(name)
         for name in instruments
     }
+    trial_rows = []
+    for trial in result.trials:
+        parameters = _formatted_parameters(trial.trial.parameters)
+        trial_rows.append(
+            (
+                trial.trial.stage,
+                trial.trial.name,
+                parameters["class_weight_power"],
+                parameters["learning_rate"],
+                parameters["dropout"],
+                parameters["weight_decay"],
+                parameters["hop_length"],
+                parameters["n_mels"],
+                str(trial.best_epoch),
+                f"{trial.score:.4f}",
+                *(
+                    f"{trial.per_instrument.get(name, 0.0):.4f}"
+                    for name in instruments
+                ),
+            )
+        )
+
     lines = [
         "# logmel_cnn hyperparameter tuning",
         "",
@@ -1204,58 +1243,16 @@ def _markdown(
                 PRIMARY_METRIC,
                 *instruments,
             ),
-            tuple(
-                (
-                    trial.trial.stage,
-                    trial.trial.name,
-                    f"{trial.trial.parameters.class_weight_power:g}",
-                    f"{trial.trial.parameters.learning_rate:g}",
-                    f"{trial.trial.parameters.dropout:g}",
-                    f"{trial.trial.parameters.weight_decay:g}",
-                    str(trial.trial.parameters.hop_length),
-                    str(trial.trial.parameters.n_mels),
-                    str(trial.best_epoch),
-                    f"{trial.score:.4f}",
-                    *(
-                        f"{trial.per_instrument.get(name, 0.0):.4f}"
-                        for name in instruments
-                    ),
-                )
-                for trial in result.trials
-            ),
+            trial_rows,
         ),
         "",
         "## Chosen configuration",
         "",
         markdown_table(
             ("Field", "Value"),
-            (
-                (
-                    "class_weight_power",
-                    f"{result.chosen.trial.parameters.class_weight_power:g}",
-                ),
-                (
-                    "learning_rate",
-                    f"{result.chosen.trial.parameters.learning_rate:g}",
-                ),
-                (
-                    "min_learning_rate",
-                    f"{result.chosen.trial.parameters.min_learning_rate:g}",
-                ),
-                (
-                    "dropout",
-                    f"{result.chosen.trial.parameters.dropout:g}",
-                ),
-                (
-                    "weight_decay",
-                    f"{result.chosen.trial.parameters.weight_decay:g}",
-                ),
-                (
-                    "hop_length",
-                    str(result.chosen.trial.parameters.hop_length),
-                ),
-                ("n_mels", str(result.chosen.trial.parameters.n_mels)),
-            ),
+            _formatted_parameters(
+                result.chosen.trial.parameters
+            ).items(),
         ),
         "",
         f"Written to `{result.chosen_config_path.name}`.",
