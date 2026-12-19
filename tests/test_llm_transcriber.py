@@ -337,15 +337,17 @@ def test_sdk_serializes_inline_audio_without_network(model: str) -> None:
         )
 
     # Exercise real SDK serialization with an in-process HTTP transport.
-    with httpx2.Client(transport=httpx2.MockTransport(respond)) as transport:
-        with SDKClient(
+    with (
+        httpx2.Client(transport=httpx2.MockTransport(respond)) as transport,
+        SDKClient(
             api_key="offline-key",
             vertexai=False,
             http_options=types.HttpOptions(httpx_client=transport),
-        ) as sdk:
-            result = LLMTranscriber(
-                _config(model=model), client=sdk
-            ).transcribe(_AUDIO, 100, 120)
+        ) as sdk,
+    ):
+        result = LLMTranscriber(
+            _config(model=model), client=sdk
+        ).transcribe(_AUDIO, 100, 120)
     assert len(result) == 2
     assert len(requests) == 1
     payload = json.loads(requests[0].content)

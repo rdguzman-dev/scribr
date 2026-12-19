@@ -296,37 +296,46 @@ def render_comparison(comparison: dict[str, Any]) -> str:
         "",
         f"Primary delta: {comparison['metric_delta'][_PRIMARY]:+.4f}",
         f"Secondary delta: {comparison['metric_delta'][_SECONDARY]:+.4f}",
-        f"Fixed IDs (higher F1): "
-        f"{', '.join(comparison['fixed_ids']) or 'none'}",
-        f"Broken IDs (lower F1): "
-        f"{', '.join(comparison['broken_ids']) or 'none'}",
+        (
+            f"Fixed IDs (higher F1): "
+            f"{', '.join(comparison['fixed_ids']) or 'none'}"
+        ),
+        (
+            f"Broken IDs (lower F1): "
+            f"{', '.join(comparison['broken_ids']) or 'none'}"
+        ),
         "",
     ]
     if not comparison["timing_comparable"]:
         lines.extend(
             [
-                "Cache reuse is present; local reuse time cannot measure "
-                "model speed.",
+                (
+                    "Cache reuse is present; local reuse time cannot measure "
+                    "model speed."
+                ),
                 "",
             ]
         )
     for name, matrix in comparison["pitch_confusion"].items():
         cells = matrix["cells"]
         columns = sorted(
-            {pitch for row in cells.values() for pitch in row}, key=int
+            {str(pitch) for row in cells.values() for pitch in row},
+            key=int,
         )
         lines.extend(
             [
                 f"## {name.capitalize()} pitch confusion",
                 "",
-                "One-to-one onset-only matches; MIDI pitch rows are "
-                "reference and columns are predictions.",
+                (
+                    "One-to-one onset-only matches; MIDI pitch rows are "
+                    "reference and columns are predictions."
+                ),
                 "",
                 markdown_table(
                     ("Reference / predicted", *columns),
                     (
                         (
-                            pitch,
+                            str(pitch),
                             *(
                                 str(cells[pitch].get(column, 0))
                                 for column in columns
@@ -338,11 +347,13 @@ def render_comparison(comparison: dict[str, Any]) -> str:
                 if cells
                 else "No onset-matched notes.",
                 "",
-                f"Matched: {matrix['matched_notes']}; "
-                f"unmatched reference: "
-                f"{matrix['unmatched_reference_notes']}; "
-                f"unmatched prediction: "
-                f"{matrix['unmatched_predicted_notes']}.",
+                (
+                    f"Matched: {matrix['matched_notes']}; "
+                    f"unmatched reference: "
+                    f"{matrix['unmatched_reference_notes']}; "
+                    f"unmatched prediction: "
+                    f"{matrix['unmatched_predicted_notes']}."
+                ),
                 "",
             ]
         )

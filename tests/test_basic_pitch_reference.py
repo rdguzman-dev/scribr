@@ -16,11 +16,11 @@ import torch
 import torch.nn.functional as F
 from onnx import TensorProto, helper, numpy_helper
 
-from scripts.convert_basic_pitch import find_graph_tensors, load_graph
 from scribr.deep_learning.basic_pitch import (
     BasicPitchFrontend,
     BasicPitchTrunk,
 )
+from scripts.convert_basic_pitch import find_graph_tensors, load_graph
 
 pytestmark = pytest.mark.basic_pitch
 

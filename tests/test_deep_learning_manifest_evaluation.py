@@ -109,7 +109,6 @@ def test_evaluate_manifest_uses_recorded_audio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     config = _config()
-    features = build_features(config.features)
     model = build_model(config.model, config.features)
     checkpoint = tmp_path / "best.pt"
     torch.save(

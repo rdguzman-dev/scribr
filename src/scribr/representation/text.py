@@ -134,7 +134,7 @@ def melody_from_text(text: str) -> Melody:
 
         notes.append(note)
 
-    return Melody(notes)
+    return Melody(tuple(notes))
 
 
 def _pitch_name_to_midi(name: str) -> int:

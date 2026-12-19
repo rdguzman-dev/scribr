@@ -92,7 +92,7 @@ def melody_to_midi(
     midi.tracks.append(track)
 
     def beat_to_tick(beat: float) -> int:
-        return int(round(beat * config.ticks_per_beat))
+        return round(beat * config.ticks_per_beat)
 
     # (absolute_tick, sort_priority, message); lower priority sorts first.
     events: list[tuple[int, int, mido.Message | mido.MetaMessage]] = [

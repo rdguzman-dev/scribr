@@ -36,7 +36,19 @@ dev = [
     "onnxruntime>=1.20",
     "optuna>=5.0.0",
     "pytest>=9.1.1",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
+
+[tool.ruff.lint]
+# Configuration validation uniformly raises `ValueError`; callers rely on it.
+ignore = ["TRY004"]
+
+[tool.ty.environment]
+python-version = "3.13"
+
+[tool.ty.src]
+exclude = ["tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

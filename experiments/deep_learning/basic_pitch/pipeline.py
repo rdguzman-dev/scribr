@@ -1,6 +1,9 @@
 """Feature and model construction for the Basic Pitch experiment."""
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
+
+from torch import nn
 
 from experiments.deep_learning.common.spec import OptimizationSpec
 from scribr.deep_learning.basic_pitch import (
@@ -31,10 +34,16 @@ def build_model(
 
 
 def build_parameter_groups(
-    model: BasicPitchPitchSequenceCNN,
+    model: nn.Module,
     optimization: OptimizationSpec,
 ) -> list[dict[str, Any]]:
     """Give the new head a faster rate than the pretrained trunk."""
+    if not isinstance(model, BasicPitchPitchSequenceCNN):
+        raise TypeError(
+            "Basic Pitch parameter groups require a "
+            "BasicPitchPitchSequenceCNN model"
+        )
+
     if optimization.head_learning_rate is None:
         return [
             {

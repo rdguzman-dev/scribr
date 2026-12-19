@@ -47,7 +47,7 @@ EXPERIMENT = "scribr-deep-learning"
 
 ParameterGroups = Callable[
     [nn.Module, OptimizationSpec],
-    Sequence[Mapping[str, Any]],
+    Sequence[dict[str, Any]],
 ]
 
 

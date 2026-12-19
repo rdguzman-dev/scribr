@@ -346,7 +346,7 @@ def render(
         match_offsets: Whether the legend says offsets were required.
         show_errors: Whether the legend describes the error colors.
     """
-    import verovio
+    import verovio  # ty: ignore[import-not-found]
 
     toolkit = verovio.toolkit()
     if not toolkit.loadData(musicxml):
@@ -368,7 +368,7 @@ def render(
     )
     svg_path.write_text(svg, encoding="utf-8")
 
-    import cairosvg
+    import cairosvg  # ty: ignore[import-not-found]
 
     view_box = ET.fromstring(svg).attrib["viewBox"].split()
     width = float(view_box[2])

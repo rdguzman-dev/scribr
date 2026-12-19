@@ -76,6 +76,8 @@ class TranscriptionRecord:
             )
         else:
             self.prompt_tokens = sum(
-                attempt.prompt_tokens for attempt in self.attempts
+                attempt.prompt_tokens
+                for attempt in self.attempts
+                if attempt.prompt_tokens is not None
             )
             self.token_usage_reason = None

@@ -12,12 +12,12 @@ from .model import (
 )
 
 __all__ = [
-    "BasicPitchFrontend",
-    "BasicPitchPitchSequenceCNN",
-    "BasicPitchTrunk",
     "DEFAULT_DROPOUT",
     "HARMONIC_SHIFTS",
     "N_BINS",
     "N_HARMONICS",
     "N_STACK_BINS",
+    "BasicPitchFrontend",
+    "BasicPitchPitchSequenceCNN",
+    "BasicPitchTrunk",
 ]

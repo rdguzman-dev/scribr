@@ -10,9 +10,10 @@ rebuild the exact model without a separate config file.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 from experiments.common.json import read_json, write_json
 from experiments.common.spec import SynthesisSpec

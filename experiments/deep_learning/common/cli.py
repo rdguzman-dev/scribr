@@ -7,7 +7,7 @@ overrides, and MLflow wiring stay in one place.
 
 import argparse
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from experiments.common.materialize import Manifest
@@ -139,7 +139,7 @@ def train_main(
         )
 
     run_name = args.run_name or (
-        f"{config.name}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
+        f"{config.name}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     )
     artifacts_dir = args.artifacts_dir or default_artifacts_dir / run_name
 

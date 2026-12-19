@@ -9,12 +9,9 @@ keeping only the sample in memory.
 
 import random
 from collections.abc import Iterable, Iterator
-from typing import TypeVar
-
-T = TypeVar("T")
 
 
-def shuffle_buffer(
+def shuffle_buffer[T](
     iterable: Iterable[T],
     *,
     buffer_size: int = 10_000,
@@ -46,7 +43,7 @@ def shuffle_buffer(
     yield from buffer
 
 
-def reservoir_sample(
+def reservoir_sample[T](
     iterable: Iterable[T],
     size: int,
     *,

@@ -1,6 +1,7 @@
 """Feature and model construction for the log-mel CNN experiment."""
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from scribr.deep_learning.logmel_cnn import LogMelSpectrogram, PitchSequenceCNN
 from scribr.representation import STEPS_PER_MELODY

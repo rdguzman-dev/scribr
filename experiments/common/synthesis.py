@@ -8,10 +8,27 @@ instead of spelling out the `Synthesizer` arguments in two places.
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, overload
 
 from scribr.synthesis import SOUNDFONT_ENV_VAR, Instrument, Synthesizer
 
 from .spec import SynthesisSpec
+
+
+@overload
+def resolve_soundfont_path(
+    soundfont_path: str | Path | None,
+    *,
+    required: Literal[True] = True,
+) -> Path: ...
+
+
+@overload
+def resolve_soundfont_path(
+    soundfont_path: str | Path | None,
+    *,
+    required: Literal[False],
+) -> Path | None: ...
 
 
 def resolve_soundfont_path(

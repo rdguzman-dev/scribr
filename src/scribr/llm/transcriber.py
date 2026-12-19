@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx2
@@ -256,7 +257,8 @@ class LLMTranscriber:
             record.token_usage_reason = "Silent audio required no API request."
             return Melody()
 
-        if not self.config.model:
+        model = self.config.model
+        if not model:
             raise ValueError(
                 "set LLM_MODEL or SCRIBR_LLM_MODEL to an audio-capable "
                 "model ID"
@@ -270,7 +272,8 @@ class LLMTranscriber:
             record.cache_hit = True
             record.source = "cache"
             record.raw_response = text
-            self._read_cache_usage(cache_path, text, record)
+            if cache_path is not None:
+                self._read_cache_usage(cache_path, text, record)
             return melody
 
         client = self._get_client()
@@ -284,7 +287,7 @@ class LLMTranscriber:
             try:
                 self.api_calls += 1
                 text = self._request_text(
-                    client, prompt + repair, wav, request
+                    client, model, prompt + repair, wav, request
                 )
 
                 melody = parse_response(
@@ -403,6 +406,7 @@ class LLMTranscriber:
     def _request_text(
         self,
         client: genai.Client | httpx2.Client,
+        model: str,
         prompt: str,
         wav: bytes,
         record: RequestRecord,
@@ -410,8 +414,8 @@ class LLMTranscriber:
         """Run one provider attempt and return its response text."""
         if self.config.provider == "qwen":
             text = generate_note_table(
-                client,
-                self.config.model,
+                cast(httpx2.Client, client),
+                model,
                 prompt,
                 wav,
                 max_output_tokens=self.config.max_output_tokens,
@@ -420,8 +424,8 @@ class LLMTranscriber:
             )
             return text
 
-        response = client.models.generate_content(
-            model=self.config.model,
+        response = cast(genai.Client, client).models.generate_content(
+            model=model,
             contents=[
                 prompt,
                 types.Part.from_bytes(data=wav, mime_type="audio/wav"),
