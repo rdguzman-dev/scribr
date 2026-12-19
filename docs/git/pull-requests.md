@@ -8,16 +8,9 @@ PR titles should follow the [Conventional Commits](https://www.conventionalcommi
 refactor(experiments): share metadata rows
 ```
 
-Merge commit titles start with `[merge]` and end with the PR number:
-
-```text
-[merge] refactor(experiments): remove the dataset candidate prefix #20
-```
-
 ## Descriptions
 
-PR descriptions and merge commit descriptions use the same description and
-follow this structure:
+PR descriptions descriptions should use the following structure:
 
 ```text
 <Verb> ..., including:
