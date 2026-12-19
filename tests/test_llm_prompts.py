@@ -118,7 +118,7 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
             cache_dir=tmp_path,
         )
         # The ID must isolate caches even if two versions rendered the same text.
-        keys.add(transcriber._cache_path(b"same audio", "same text"))
+        keys.add(transcriber.cache.path(b"same audio", "same text"))
         transcriber.transcribe(waveform, 100, 120)
         transcriber.transcribe(waveform, 100, 120)
         assert transcriber.cache_hits == 1

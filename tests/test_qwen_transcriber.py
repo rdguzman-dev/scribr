@@ -287,6 +287,26 @@ def test_leading_silence_origin_is_restored_on_requests_and_cache(
     assert base64.b64decode(payload) == encode_wav(_AUDIO, 100)
 
 
+def test_leading_silence_encodes_wav_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scribr.llm import transcriber as implementation
+
+    encoded = []
+    encode = implementation.encode_wav
+
+    def record_encode(samples: np.ndarray, sample_rate: int) -> bytes:
+        encoded.append((samples.copy(), sample_rate))
+        return encode(samples, sample_rate)
+
+    monkeypatch.setattr(implementation, "encode_wav", record_encode)
+    audio = np.concatenate((np.zeros(50, np.float32), _AUDIO))
+    transcriber = LLMTranscriber(_config(trim_leading_silence=True))
+    wav, *_ = transcriber._prepare_request(audio, 100, 120)
+    assert len(encoded) == 1
+    assert wav == encode_wav(_AUDIO, 100)
+
+
 def test_time_origin_is_restored_before_quantization() -> None:
     from scribr.llm.table import parse_response
 
@@ -309,9 +329,9 @@ def test_provider_and_region_separate_cache_entries(tmp_path: Path) -> None:
     gemini = LLMTranscriber(
         LLMConfig(model="test-model", provider="gemini"), cache_dir=tmp_path
     )
-    assert qwen_transcriber._cache_path(
+    assert qwen_transcriber.cache.path(
         b"audio", "prompt"
-    ) != gemini._cache_path(b"audio", "prompt")
+    ) != gemini.cache.path(b"audio", "prompt")
     another = LLMTranscriber(
         LLMConfig(
             model="qwen3.8-omni-flash",
@@ -320,9 +340,9 @@ def test_provider_and_region_separate_cache_entries(tmp_path: Path) -> None:
         ),
         cache_dir=tmp_path,
     )
-    assert qwen_transcriber._cache_path(
+    assert qwen_transcriber.cache.path(
         b"audio", "prompt"
-    ) != another._cache_path(b"audio", "prompt")
+    ) != another.cache.path(b"audio", "prompt")
 
 
 @pytest.mark.parametrize("tokens", [0, 42, None, -1, True, "42"])
