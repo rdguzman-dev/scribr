@@ -14,6 +14,7 @@ from ..representation import (
     Note,
     quantize_melody,
 )
+from ..transcription import validate_transcription_inputs
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,10 +169,8 @@ class AlgorithmicTranscriber:
         Raises:
             ValueError: If audio, sample rate, or tempo is invalid.
         """
-        if not math.isfinite(tempo) or tempo <= 0:
-            raise ValueError("tempo must be finite and positive")
-
-        track = self._analyze(audio, sample_rate)
+        waveform = validate_transcription_inputs(audio, sample_rate, tempo)
+        track = self._analyze(waveform, sample_rate)
 
         if track is None:
             return Melody()
@@ -181,24 +180,11 @@ class AlgorithmicTranscriber:
     def _prepare(
         self, audio: np.ndarray, sample_rate: int
     ) -> tuple[np.ndarray, float] | None:
-        """Validate the input and return the waveform and duration.
+        """Return the resampled waveform and duration, or `None` for silence.
 
-        Returns `None` for silence. The resampled waveform is cheap to
-        rebuild, so only the pYIN output is cached by the tuning search.
+        The resampled waveform is cheap to rebuild, so only the pYIN
+        output is cached by the tuning search.
         """
-        if not isinstance(sample_rate, int) or sample_rate <= 0:
-            raise ValueError("sample_rate must be a positive integer")
-
-        audio = np.asarray(audio)
-        if audio.ndim != 1 or not np.issubdtype(audio.dtype, np.number):
-            raise ValueError("audio must be a numeric mono waveform")
-
-        if np.iscomplexobj(audio) or not np.all(np.isfinite(audio)):
-            raise ValueError("audio must contain finite real samples")
-
-        if audio.size and np.max(np.abs(audio)) > 1:
-            raise ValueError("audio samples must be in [-1, 1]")
-
         if not audio.size or not np.any(audio):
             return None
 

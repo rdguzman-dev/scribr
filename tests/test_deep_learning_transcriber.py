@@ -112,11 +112,28 @@ def test_invalid_training_tempo_raises() -> None:
         )
 
 
-def test_invalid_tempo_raises() -> None:
+@pytest.mark.parametrize(
+    ("audio", "sample_rate", "tempo"),
+    [
+        (np.zeros((2, 8), dtype=np.float32), 22_050, 120.0),
+        (np.zeros(8, dtype=np.int16), 22_050, 120.0),
+        (np.array([np.nan], dtype=np.float32), 22_050, 120.0),
+        (np.array([np.inf], dtype=np.float32), 22_050, 120.0),
+        (np.array([1.1], dtype=np.float32), 22_050, 120.0),
+        (np.zeros(8, dtype=np.float32), 0, 120.0),
+        (np.zeros(8, dtype=np.float32), True, 120.0),
+        (np.zeros(8, dtype=np.float32), 22_050, 0.0),
+        (np.zeros(8, dtype=np.float32), 22_050, float("nan")),
+        (np.zeros(8, dtype=np.float32), 22_050, float("inf")),
+    ],
+)
+def test_invalid_inputs_raise(
+    audio: np.ndarray, sample_rate: int, tempo: float
+) -> None:
     transcriber = stub_transcriber((60,))
 
     with pytest.raises(ValueError):
-        transcriber.transcribe(np.zeros(16, dtype=np.float32), 22_050, 0.0)
+        transcriber.transcribe(audio, sample_rate, tempo)
 
 
 def test_custom_decoder_is_used() -> None:

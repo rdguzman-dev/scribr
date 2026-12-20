@@ -31,11 +31,14 @@ def test_silence(audio):
     "audio,sample_rate,tempo",
     [
         (np.zeros((2, 10)), 22050, 120),
+        (np.zeros(10, dtype=np.int16), 22050, 120),
         (np.array([np.nan]), 22050, 120),
         (np.array([np.inf]), 22050, 120),
         (np.array([1.1]), 22050, 120),
         (np.zeros(10), 0, 120),
+        (np.zeros(10), True, 120),
         (np.zeros(10), 22050, 0),
+        (np.zeros(10), 22050, True),
         (np.zeros(10), 22050, float("nan")),
     ],
 )

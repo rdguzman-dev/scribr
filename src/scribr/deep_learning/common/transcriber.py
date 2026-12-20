@@ -16,6 +16,7 @@ from torch import Tensor, nn
 
 from ...representation import Melody
 from ...synthesis.synthesizer import DEFAULT_TEMPO_BPM
+from ...transcription import validate_transcription_inputs
 from .features import FeatureExtractor, fix_length
 from .targets import melody_from_classes
 
@@ -67,10 +68,10 @@ class DeepLearningTranscriber:
         Returns:
             Estimated melody on the dataset's step grid.
         """
-        if tempo <= 0:
-            raise ValueError("tempo must be positive")
-
-        waveform = torch.as_tensor(audio, dtype=torch.float32)
+        waveform = torch.as_tensor(
+            validate_transcription_inputs(audio, sample_rate, tempo),
+            dtype=torch.float32,
+        )
 
         if waveform.numel() == 0:
             return Melody(())

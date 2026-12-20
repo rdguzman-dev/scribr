@@ -197,14 +197,19 @@ def test_silent_audio_needs_no_model_key_or_client(
     [
         (np.zeros((2, 10), np.float32), 100, 120),
         (np.zeros(10, np.int16), 100, 120),
+        (np.zeros(10, np.complex64), 100, 120),
         (np.array([np.nan], np.float32), 100, 120),
         (np.array([np.inf], np.float32), 100, 120),
         (np.array([1.01], np.float32), 100, 120),
         (_AUDIO, 0, 120),
+        (_AUDIO, -1, 120),
         (_AUDIO, 1.5, 120),
         (_AUDIO, True, 120),
         (_AUDIO, 100, 0),
+        (_AUDIO, 100, -120),
+        (_AUDIO, 100, True),
         (_AUDIO, 100, float("nan")),
+        (_AUDIO, 100, float("inf")),
     ],
 )
 def test_invalid_audio_never_calls_provider(
