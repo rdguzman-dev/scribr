@@ -8,6 +8,7 @@ import pytest
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.predictions import TextPredictions
 from experiments.common.report import (
+    build_report_data,
     common_metadata_rows,
     metric_option_rows,
     write_report,
@@ -273,6 +274,39 @@ def test_markdown_handles_empty_evaluation(tmp_path: Path) -> None:
     assert "No examples were evaluated." in text
     assert "## Missing transcriptions" not in text
     assert "## Parse errors" not in text
+
+
+def test_build_report_data_shares_sections_and_orders_rows() -> None:
+    evaluation = make_evaluation()
+    report = build_report_data(
+        evaluation,
+        title="Shared report",
+        experiment="shared",
+        extra_metadata={"device": "cpu"},
+        metadata_rows=(("Device", "cpu"),),
+        missing=("002-piano",),
+        parse_errors={"003-piano": "boom"},
+        notes=("A note.",),
+        show_group_counts=False,
+        show_examples=False,
+    )
+
+    assert report.title == "Shared report"
+    assert report.metadata["device"] == "cpu"
+    assert report.metadata["tempo"] == evaluation.tempo
+    assert report.metadata["num_examples"] == 10
+    assert report.metadata_rows == (
+        *common_metadata_rows(report.metadata),
+        ("Device", "cpu"),
+        *metric_option_rows(evaluation.metric_options),
+    )
+    assert report.per_instrument["piano"].num_examples == 5
+    assert report.examples[0].id == "000-piano"
+    assert report.missing == ("002-piano",)
+    assert report.parse_errors == {"003-piano": "boom"}
+    assert report.notes == ("A note.",)
+    assert not report.show_group_counts
+    assert not report.show_examples
 
 
 def test_shared_metadata_rows_include_metric_options() -> None:
