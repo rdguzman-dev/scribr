@@ -10,6 +10,7 @@ from experiments.common.artifacts import load_reference
 from experiments.common.json import read_json, write_json
 from experiments.common.markdown import markdown_table
 from experiments.common.materialize import Manifest
+from experiments.llm.records import load_run_records
 from scribr.evaluation import melody_to_mir_eval
 from scribr.representation import Melody, Note
 
@@ -21,25 +22,14 @@ def _load_run(directory: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     # Consume #62's records; do not reconstruct responses from success-only
     # caches.
     report = read_json(directory / "report.json")
-    records = read_json(directory / "responses.json")
-    if records.get("schema_version") != 1:
-        raise ValueError("unsupported responses.json schema_version")
+    records = load_run_records(directory / "responses.json")
 
     setup = records["setup"]
     ids = setup["selected_ids"]
-    if not ids or len(set(ids)) != len(ids):
-        raise ValueError("selected IDs must be non-empty and unique")
-    if [entry["id"] for entry in records["examples"]] != ids:
-        raise ValueError("run records must cover every selected ID in order")
     if [entry["id"] for entry in report["examples"]] != ids:
         raise ValueError("report must cover every selected ID in order")
     if report.get("setup") != setup:
         raise ValueError("report setup does not match the run records")
-    if any(
-        entry["status"] not in ("valid", "invalid", "failed")
-        for entry in records["examples"]
-    ):
-        raise ValueError("unknown example status")
 
     return report, records
 
