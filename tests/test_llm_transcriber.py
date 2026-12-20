@@ -573,7 +573,7 @@ def test_legacy_or_corrupt_cache_metadata_never_triggers_request(
 ) -> None:
     transcriber = LLMTranscriber(_config(), cache_dir=tmp_path)
     prompt = transcription_prompt(120, 4, provider="gemini")
-    path = transcriber._cache_path(encode_wav(_AUDIO, 100), prompt)
+    path = transcriber.cache.path(encode_wav(_AUDIO, 100), prompt)
     path.write_text(_TABLE)
     if sidecar is not None:
         path.with_suffix(".json").write_text(sidecar)

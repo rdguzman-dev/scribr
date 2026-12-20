@@ -1,8 +1,18 @@
 """Diagnostics for one transcription without changing `Transcriber`."""
 
 from dataclasses import dataclass, field
+from typing import TypeGuard
 
 from scribr.representation import Melody
+
+
+def is_non_negative_int(value: object) -> TypeGuard[int]:
+    """Return whether `value` is a non-negative integer, excluding booleans."""
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and value >= 0
+    )
 
 
 @dataclass(slots=True)
@@ -23,11 +33,7 @@ class RequestRecord:
 
     def capture_usage(self, count: object) -> None:
         """Accept only a provider-reported non-negative integer count."""
-        if (
-            isinstance(count, int)
-            and not isinstance(count, bool)
-            and count >= 0
-        ):
+        if is_non_negative_int(count):
             self.prompt_tokens = count
             self.token_usage_reason = None
 
