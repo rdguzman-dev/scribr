@@ -15,6 +15,7 @@ from google import genai
 from google.genai import errors, types
 
 from scribr.representation import Melody
+from scribr.transcription import validate_transcription_inputs
 from scribr.wav import encode_wav
 
 from .cache import ResponseCache
@@ -368,26 +369,7 @@ class LLMTranscriber:
             A tuple of `wav`, `duration`, `time_origin`, `prompt`, and
             `silent`.
         """
-        waveform = np.asarray(audio)
-        if (
-            isinstance(sample_rate, bool)
-            or not isinstance(sample_rate, int)
-            or sample_rate < 1
-        ):
-            raise ValueError("sample_rate must be a positive integer")
-        if not math.isfinite(tempo) or tempo <= 0:
-            raise ValueError("tempo must be finite and positive")
-
-        if waveform.ndim != 1:
-            raise ValueError("samples must be a 1-D mono waveform")
-        if not np.issubdtype(waveform.dtype, np.floating):
-            raise ValueError(
-                "samples must be floating-point values in [-1, 1]"
-            )
-        if not np.all(np.isfinite(waveform)):
-            raise ValueError("samples must contain only finite values")
-        if np.any(np.abs(waveform) > 1):
-            raise ValueError("audio must be in [-1, 1]")
+        waveform = validate_transcription_inputs(audio, sample_rate, tempo)
 
         silent = not np.any(waveform)
         time_origin = 0.0
