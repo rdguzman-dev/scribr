@@ -6,7 +6,6 @@ instrument renders the same references, and the report keeps overall
 and per-instrument means plus the per-example rows.
 """
 
-import platform
 import warnings
 from collections.abc import Callable, Iterable, Sequence
 from functools import partial
@@ -18,19 +17,13 @@ from torch.utils.data import DataLoader
 
 from experiments.common.materialize import Manifest
 from experiments.common.report import (
-    ExampleReport,
-    InstrumentReport,
-    ReportData,
-    common_metadata_rows,
-    metric_option_rows,
+    build_report_data,
     write_report_data,
 )
 from experiments.common.scoring import (
     ExperimentEvaluation,
     evaluate_predictions,
-    group_counts,
 )
-from experiments.common.tracking import git_commit
 from experiments.common.transcription import Recording, score_recordings
 from scribr.deep_learning.common import (
     DeepLearningTranscriber,
@@ -159,46 +152,19 @@ def write_report(
     """
     artifacts = Path(artifacts_dir)
     artifacts.mkdir(parents=True, exist_ok=True)
-    counts = group_counts(evaluation)
-    metadata = {
-        "git_commit": git_commit(),
-        "python_version": platform.python_version(),
-        "torch_version": torch.__version__,
-        "device": device,
-        "num_examples": len(evaluation.per_example),
-        "tempo": evaluation.tempo,
-        "metric_options": dict(evaluation.metric_options),
-        "config": config.to_dict(),
-    }
-    options = metadata["metric_options"]
-    report = ReportData(
+    report = build_report_data(
+        evaluation,
         title=f"{config.name} report ({split})",
         experiment=config.name,
-        metadata=metadata,
-        metadata_rows=(
-            *common_metadata_rows(metadata),
-            ("Torch", metadata["torch_version"]),
-            ("Device", metadata["device"]),
-            ("Checkpoint", str(checkpoint)),
-            *metric_option_rows(options),
-        ),
-        overall=evaluation.metrics,
-        per_instrument={
-            instrument: InstrumentReport(
-                num_examples=counts.get(instrument, 0),
-                metrics=metrics,
-            )
-            for instrument, metrics in evaluation.grouped_metrics.items()
+        extra_metadata={
+            "torch_version": torch.__version__,
+            "device": device,
+            "config": config.to_dict(),
         },
-        examples=tuple(
-            ExampleReport(
-                id=example.example_id,
-                instrument=example.group,
-                off_grid_onsets=example.off_grid_onsets,
-                off_grid_offsets=example.off_grid_offsets,
-                metrics=example.metrics,
-            )
-            for example in evaluation.per_example
+        metadata_rows=(
+            ("Torch", torch.__version__),
+            ("Device", device),
+            ("Checkpoint", str(checkpoint)),
         ),
         show_group_counts=False,
         show_examples=False,

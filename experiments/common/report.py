@@ -198,6 +198,89 @@ class ReportData:
         return data
 
 
+def build_report_data(
+    evaluation: ExperimentEvaluation,
+    *,
+    title: str,
+    experiment: str,
+    extra_metadata: Mapping[str, Any] | None = None,
+    metadata_rows: Iterable[tuple[str, str]] = (),
+    missing: Iterable[str] | None = None,
+    parse_errors: Mapping[str, str] | None = None,
+    notes: Iterable[str] = (),
+    show_group_counts: bool = True,
+    show_examples: bool = True,
+) -> ReportData:
+    """Build shared report sections from an evaluation.
+
+    Args:
+        evaluation: Scores to render.
+        title: Markdown title.
+        experiment: Experiment name written to JSON.
+        extra_metadata: Family-specific metadata fields.
+        metadata_rows: Family-specific metadata table rows, placed
+            between the shared rows and the metric option rows.
+        missing: Example IDs without a transcription, or `None` to omit
+            the section from the report.
+        parse_errors: Parse error per example ID, or `None` to omit the
+            section from the report.
+        notes: Notes rendered after the overall metric table.
+        show_group_counts: Render the group-count sentence before the
+            per-instrument table.
+        show_examples: Render the per-example table.
+    """
+    metadata: dict[str, Any] = {
+        "git_commit": git_commit(),
+        "python_version": platform.python_version(),
+    }
+
+    if extra_metadata:
+        metadata.update(extra_metadata)
+
+    metadata.update(
+        {
+            "tempo": evaluation.tempo,
+            "metric_options": dict(evaluation.metric_options),
+            "num_examples": len(evaluation.per_example),
+        }
+    )
+    counts = group_counts(evaluation)
+
+    return ReportData(
+        title=title,
+        experiment=experiment,
+        metadata=metadata,
+        metadata_rows=(
+            *common_metadata_rows(metadata),
+            *metadata_rows,
+            *metric_option_rows(evaluation.metric_options),
+        ),
+        overall=evaluation.metrics,
+        per_instrument={
+            group: InstrumentReport(
+                num_examples=counts.get(group, 0),
+                metrics=metrics,
+            )
+            for group, metrics in evaluation.grouped_metrics.items()
+        },
+        examples=tuple(
+            ExampleReport(
+                id=example.example_id,
+                instrument=example.group,
+                off_grid_onsets=example.off_grid_onsets,
+                off_grid_offsets=example.off_grid_offsets,
+                metrics=example.metrics,
+            )
+            for example in evaluation.per_example
+        ),
+        missing=None if missing is None else tuple(missing),
+        parse_errors=parse_errors,
+        notes=tuple(notes),
+        show_group_counts=show_group_counts,
+        show_examples=show_examples,
+    )
+
+
 def write_report(
     manifest: Manifest,
     evaluation: ExperimentEvaluation,
@@ -213,7 +296,7 @@ def write_report(
     Returns:
         The JSON and Markdown report paths.
     """
-    report = _human_baseline_report(
+    report = _manifest_report_data(
         manifest,
         evaluation,
         predictions,
@@ -404,7 +487,7 @@ def ordered_metrics(metrics: Mapping[str, float]) -> list[str]:
     return ordered
 
 
-def _human_baseline_report(
+def _manifest_report_data(
     manifest: Manifest,
     evaluation: ExperimentEvaluation,
     predictions: TextPredictions,
@@ -412,7 +495,6 @@ def _human_baseline_report(
     *,
     package_versions: Mapping[str, str] | None = None,
 ) -> ReportData:
-    counts = group_counts(evaluation)
     resolved_soundfont = resolve_soundfont_path(
         soundfont_path, required=False
     )
@@ -423,51 +505,23 @@ def _human_baseline_report(
     if package_versions:
         versions.update(package_versions)
 
-    metadata = {
-        "git_commit": git_commit(),
-        "python_version": platform.python_version(),
-        "package_versions": versions,
-        "soundfont_path": (
-            None if resolved_soundfont is None else str(resolved_soundfont)
-        ),
-        "tempo": evaluation.tempo,
-        "metric_options": dict(evaluation.metric_options),
-        "num_examples": len(evaluation.per_example),
-    }
-    options = metadata["metric_options"]
+    soundfont_path_value = (
+        None if resolved_soundfont is None else str(resolved_soundfont)
+    )
 
-    return ReportData(
+    return build_report_data(
+        evaluation,
         title=f"{_report_title(manifest.experiment)} report",
         experiment=manifest.experiment,
-        metadata=metadata,
-        metadata_rows=(
-            *common_metadata_rows(metadata),
-            ("scribr", display(metadata["package_versions"]["scribr"])),
-            (
-                "mir_eval",
-                display(metadata["package_versions"]["mir_eval"]),
-            ),
-            ("SoundFont SHA-256", display(manifest.soundfont_sha256)),
-            ("SoundFont path", display(metadata["soundfont_path"])),
-            *metric_option_rows(options),
-        ),
-        overall=evaluation.metrics,
-        per_instrument={
-            group: InstrumentReport(
-                num_examples=counts[group],
-                metrics=metrics,
-            )
-            for group, metrics in evaluation.grouped_metrics.items()
+        extra_metadata={
+            "package_versions": versions,
+            "soundfont_path": soundfont_path_value,
         },
-        examples=tuple(
-            ExampleReport(
-                id=example.example_id,
-                instrument=example.group,
-                off_grid_onsets=example.off_grid_onsets,
-                off_grid_offsets=example.off_grid_offsets,
-                metrics=example.metrics,
-            )
-            for example in evaluation.per_example
+        metadata_rows=(
+            ("scribr", display(versions["scribr"])),
+            ("mir_eval", display(versions["mir_eval"])),
+            ("SoundFont SHA-256", display(manifest.soundfont_sha256)),
+            ("SoundFont path", display(soundfont_path_value)),
         ),
         missing=predictions.missing,
         parse_errors=predictions.errors,
