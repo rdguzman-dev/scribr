@@ -12,6 +12,7 @@ from experiments.common.materialize import Manifest
 from experiments.common.predictions import load_text_predictions
 from experiments.common.report import write_report
 from experiments.common.scoring import evaluate_predictions
+from experiments.llm.records import load_run_records
 
 _DIR = Path(__file__).resolve().parent
 _DEFAULT_MANIFEST = (
@@ -31,10 +32,7 @@ def rescore_run(
     output directory receives filtered predictions plus fresh reports.
     """
     source_report = read_json(run_dir / "report.json")
-    records = read_json(run_dir / "responses.json")
-
-    if records.get("schema_version") != 1:
-        raise ValueError("unsupported responses.json schema_version")
+    records = load_run_records(run_dir / "responses.json")
 
     records_by_id = {entry["id"]: entry for entry in records["examples"]}
     selected_ids = [example.id for example in manifest.examples]

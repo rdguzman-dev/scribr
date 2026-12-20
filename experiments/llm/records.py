@@ -6,7 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from experiments.common.json import write_json
+from experiments.common.json import read_json, write_json
 from experiments.common.scoring import (
     ExperimentEvaluation,
     evaluate_predictions,
@@ -15,6 +15,28 @@ from experiments.common.transcription import Recording
 from scribr.llm import LLMTranscriber, LLMTranscriptionError
 from scribr.llm.record import TranscriptionRecord
 from scribr.representation import Melody
+
+SCHEMA_VERSION = 1
+_VALID_STATUSES = ("valid", "invalid", "failed")
+
+
+def load_run_records(path: str | Path) -> dict[str, Any]:
+    """Load and structurally validate a version-1 `responses.json` file."""
+    data = read_json(path)
+    if data.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError("unsupported responses.json schema_version")
+
+    ids = data["setup"]["selected_ids"]
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError("selected IDs must be non-empty and unique")
+    if [entry["id"] for entry in data["examples"]] != ids:
+        raise ValueError("run records must cover every selected ID in order")
+    if any(
+        entry["status"] not in _VALID_STATUSES
+        for entry in data["examples"]
+    ):
+        raise ValueError("unknown example status")
+    return data
 
 
 class RunRecords:
@@ -28,7 +50,7 @@ class RunRecords:
     def __init__(self, path: Path, setup: Mapping[str, Any]) -> None:
         self.path = path
         self.data: dict[str, Any] = {
-            "schema_version": 1,
+            "schema_version": SCHEMA_VERSION,
             "setup": dict(setup),
             "examples": [],
         }

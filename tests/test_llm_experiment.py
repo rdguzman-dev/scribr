@@ -573,3 +573,22 @@ def test_rescore_saved_run_uses_a_subset_without_new_requests(
     assert markdown_path.is_file()
     assert len(list((rescored / "predictions").glob("*.txt"))) == 3
     assert provider.models.generate_content.call_count == calls
+
+
+def test_rescore_rejects_unsupported_record_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    manifest = _manifest(source)
+    _run(monkeypatch, source, output)
+    run = _latest_run(output)
+    path = run / "responses.json"
+    content = json.loads(path.read_text())
+    content["schema_version"] = 2
+    path.write_text(json.dumps(content))
+    with pytest.raises(
+        ValueError, match="unsupported responses.json schema_version"
+    ):
+        rescore.rescore_run(
+            run, manifest, source, tmp_path / "rescored"
+        )

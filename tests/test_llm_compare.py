@@ -362,3 +362,35 @@ def test_same_version_cannot_hide_an_edited_prompt(tmp_path: Path) -> None:
     write_json(content, path)
     with pytest.raises(ValueError, match="same prompt version has different"):
         compare.compare_runs(first, second)
+
+
+@pytest.mark.parametrize(
+    "mutate,reason",
+    [
+        ("schema_version", "unsupported responses.json schema_version"),
+        ("duplicate_ids", "selected IDs must be non-empty and unique"),
+        ("status", "unknown example status"),
+    ],
+)
+def test_run_records_structural_validation_is_shared(
+    tmp_path: Path, mutate: str, reason: str
+) -> None:
+    first = _saved_run(
+        tmp_path / "first", tmp_path / "inputs", "v0", (None, None)
+    )
+    second = _saved_run(
+        tmp_path / "second", tmp_path / "inputs", "v1-control", (None, None)
+    )
+    path = second / "responses.json"
+    content = json.loads(path.read_text())
+    if mutate == "schema_version":
+        content["schema_version"] = 2
+    elif mutate == "duplicate_ids":
+        content["setup"]["selected_ids"][1] = content["setup"][
+            "selected_ids"
+        ][0]
+    else:
+        content["examples"][0]["status"] = "unknown"
+    write_json(content, path)
+    with pytest.raises(ValueError, match=reason):
+        compare.compare_runs(first, second)
