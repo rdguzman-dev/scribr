@@ -1,6 +1,7 @@
 """Tests for the deep learning training experiment infrastructure."""
 
 import json
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,9 @@ from mlflow.tracking import MlflowClient
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
+from experiments.common.scoring import ExperimentEvaluation
 from experiments.common.spec import SynthesisSpec
-from experiments.deep_learning.common import inference
+from experiments.deep_learning.common import inference, training
 from experiments.deep_learning.common.data import (
     RoundRobinMelodyDataset,
     default_synthesizer_factory,
@@ -51,7 +53,7 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
 )
 from scribr.data import MelodyDataset
 from scribr.deep_learning.common import NUM_CLASSES
-from scribr.representation import STEPS_PER_MELODY, Melody
+from scribr.representation import STEPS_PER_MELODY, Melody, MelodyExample
 from scribr.synthesis import Instrument
 
 
@@ -490,6 +492,7 @@ def test_train_logs_run_and_writes_artifacts(
     assert len(result.history) == 1
     assert "val/loss" in result.history[0]
     assert "train/loss_unweighted" in result.history[0]
+    assert "train/F-measure_no_offset" in result.history[0]
 
     payload = torch.load(
         result.best_checkpoint, map_location="cpu", weights_only=True
@@ -516,6 +519,7 @@ def test_train_logs_run_and_writes_artifacts(
     assert "val/loss" in run.data.metrics
     assert "train/loss" in run.data.metrics
     assert "train/loss_unweighted" in run.data.metrics
+    assert "train/F-measure_no_offset" in run.data.metrics
     assert "val/F-measure_no_offset" in run.data.metrics
     assert "val/piano/F-measure_no_offset" in run.data.metrics
     assert len(client.list_artifacts(run.info.run_id)) == 3
@@ -619,6 +623,99 @@ def test_train_accepts_substituted_builders(
     )
 
     assert result.best_checkpoint.is_file()
+
+
+def test_train_scores_a_fixed_training_subset_on_metric_epochs(
+    tmp_path: Path,
+    data_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = tiny_config()
+    config = replace(
+        base,
+        dataset=replace(base.dataset, max_examples=4),
+        validation=replace(base.validation, max_examples=4),
+        features={"sample_rate": 22_050, "n_mels": 4},
+        model={"hidden": 4},
+        optimization=replace(
+            base.optimization,
+            batch_size=2,
+            epochs=4,
+            metric_examples=2,
+            metric_interval=2,
+        ),
+    )
+    train_subset = tuple(
+        load_examples(config.dataset, root=data_root)[:2]
+    )
+    validation_subset = tuple(
+        load_examples(config.validation, root=data_root)[:2]
+    )
+    assert train_subset != validation_subset
+    calls: list[tuple[str, tuple[MelodyExample, ...]]] = []
+
+    def fake_run_evaluation(
+        _model: nn.Module,
+        _features: Any,
+        _device: torch.device,
+        examples: Sequence[MelodyExample],
+        config: TrainingConfig,
+        _synthesizer_factory: Any,
+        **_kwargs: Any,
+    ) -> ExperimentEvaluation:
+        examples = tuple(examples)
+
+        if examples == train_subset:
+            split = "train"
+            score = 0.75
+        elif examples == validation_subset:
+            split = "validation"
+            score = 0.25
+        else:
+            raise AssertionError("evaluation used an unexpected subset")
+
+        calls.append((split, examples))
+
+        return ExperimentEvaluation(
+            per_example=(),
+            metrics={"F-measure_no_offset": score},
+            grouped_metrics={
+                instrument.value: {"F-measure_no_offset": score}
+                for instrument in config.evaluation_instruments
+            },
+            tempo=config.synthesis.tempo,
+            metric_options={},
+        )
+
+    monkeypatch.setattr(training, "run_evaluation", fake_run_evaluation)
+
+    result = train(
+        config,
+        build_features=lambda spec: StubFeatures(),
+        build_model=lambda spec, features: StubModel(),
+        artifacts_dir=tmp_path / "artifacts",
+        run_name="training-metric",
+        tracking_uri=tmp_path / "mlflow.db",
+        data_root=data_root,
+        device="cpu",
+        synthesizer_factory=fake_factory,
+    )
+
+    train_calls = [examples for split, examples in calls if split == "train"]
+    validation_calls = [
+        examples for split, examples in calls if split == "validation"
+    ]
+    assert train_calls == [train_subset, train_subset]
+    assert validation_calls == [validation_subset, validation_subset]
+    assert [
+        record.get("train/F-measure_no_offset")
+        for record in result.history
+    ] == [None, 0.75, None, 0.75]
+    assert [
+        record.get("metrics", {}).get("F-measure_no_offset")
+        for record in result.history
+    ] == [None, 0.25, None, 0.25]
+    assert result.best_metric == 0.25
 
 
 def test_run_evaluation_writes_reports(
