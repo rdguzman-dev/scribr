@@ -532,8 +532,9 @@ cross-entropy collapses onto `HOLD` and decodes to empty melodies.
 
 8.5 s at 120 BPM is 8 s of notes plus a 0.5 s release, and the head
 interpolates all 733 frames onto 64 steps, so the tail gets stretched across
-the grid. `logmel_cnn` has the same behavior with
-`DEFAULT_NUM_FRAMES = 736`. If the last step or two of decoded melodies are
+the grid. `logmel_cnn` previously had the same behavior with
+`DEFAULT_NUM_FRAMES = 736`; it now uses 690 frames to exclude that tail. If
+the last step or two of decoded melodies are
 consistently wrong, crop the audio to 8 s before the CQT rather than
 changing the interpolation.
 

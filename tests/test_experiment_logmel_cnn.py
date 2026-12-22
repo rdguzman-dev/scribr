@@ -7,7 +7,11 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
     build_features,
     build_model,
 )
-from scribr.deep_learning.logmel_cnn import LogMelSpectrogram, PitchSequenceCNN
+from scribr.deep_learning.logmel_cnn import (
+    DEFAULT_NUM_FRAMES,
+    LogMelSpectrogram,
+    PitchSequenceCNN,
+)
 
 CONFIG_PATH = (
     Path(__file__).resolve().parents[1]
@@ -26,5 +30,6 @@ def test_committed_config_builds_features_and_model() -> None:
     assert isinstance(features, LogMelSpectrogram)
     assert features.sample_rate == config.synthesis.sample_rate
     assert features.n_mels == config.features["n_mels"]
+    assert features.num_frames == DEFAULT_NUM_FRAMES
     assert isinstance(model, PitchSequenceCNN)
     assert model.channels == tuple(config.model["channels"])

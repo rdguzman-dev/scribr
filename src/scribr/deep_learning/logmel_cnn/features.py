@@ -21,9 +21,9 @@ DEFAULT_F_MIN = 27.5
 DEFAULT_F_MAX = 8_000.0
 DEFAULT_TOP_DB = 80.0
 
-# 8.55 seconds at the default rate and hop. Covers the 8-second melody
-# plus the default 0.5-second release tail without cropping real audio.
-DEFAULT_NUM_FRAMES = 736
+# 8 seconds at the default rate and hop, including the centered frame at
+# time zero. Excludes the release tail so resampling covers only the melody.
+DEFAULT_NUM_FRAMES = 1 + (8 * DEFAULT_SAMPLE_RATE) // DEFAULT_HOP_LENGTH
 
 # Floor for the standard deviation so silence does not get amplified.
 _EPSILON = 1e-5

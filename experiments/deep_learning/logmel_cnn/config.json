@@ -39,7 +39,7 @@
     "f_min": 27.5,
     "f_max": 8000.0,
     "top_db": 80.0,
-    "num_frames": 736
+    "num_frames": 690
   },
   "model": {
     "channels": [32, 64, 128, 256],
