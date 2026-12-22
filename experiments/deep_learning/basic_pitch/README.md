@@ -67,12 +67,16 @@ file-store runs and none of the new metrics. Add `--port 5001` if port
 5000 is already in use.
 
 Each epoch logs `train/loss`, `train/loss_unweighted`,
-`train/token_accuracy`, `val/loss`, the pitch/hold/note-off token
-accuracies, the `mir_eval` suite as `val/<metric>`, and the
-per-instrument `val/<instrument>/F-measure_no_offset`. The run also
-stores `config.json` and `history.json` as artifacts. If the UI is
-unavailable, read `artifacts/<run name>/history.json` directly; it has
-the same per-epoch records.
+`train/token_accuracy`, `val/loss`, and the pitch/hold/note-off token
+accuracies. Every `optimization.metric_interval` epochs and at the final
+epoch, the run also scores fixed training and validation subsets and
+logs `train/F-measure_no_offset`, the `mir_eval` suite as `val/<metric>`,
+and per-instrument `val/<instrument>/F-measure_no_offset`. Each
+transcription pass uses the first `optimization.metric_examples`
+melodies; the training score does not affect checkpoint selection. The
+run also stores `config.json` and `history.json` as artifacts. If the UI
+is unavailable, read `artifacts/<run name>/history.json` directly; it
+has the same per-epoch records.
 
 ## Full run
 

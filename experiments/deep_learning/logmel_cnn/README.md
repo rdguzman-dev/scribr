@@ -189,13 +189,20 @@ Every run logs to the `scribr-deep-learning` MLflow experiment:
 
 - params: the flattened training config
 - metrics: `train/loss`, `train/loss_unweighted`, `train/grad_norm`,
-  `train/learning_rate`, `val/loss`, overall and per-group (`pitch`,
-  `hold`, `note_off`) token accuracy, the full `mir_eval` suite as
-  `val/<metric>`, and `val/<instrument>/F-measure_no_offset`
+  `train/learning_rate`, `train/F-measure_no_offset`, `val/loss`, overall
+  and per-group (`pitch`, `hold`, `note_off`) token accuracy, the full
+  `mir_eval` suite as `val/<metric>`, and
+  `val/<instrument>/F-measure_no_offset`
 - artifacts: `best.pt`, `config.json`, `history.json`
 - tags: git commit and dirty state, device, training instruments, the
   primary metric label, and a SHA-256 fingerprint of the training
   subset
+
+Transcription scoring runs every `optimization.metric_interval` epochs
+and at the final epoch. Training and validation scores each use the
+first `optimization.metric_examples` melodies from their fixed samples
+and the same evaluation instruments. The training score is diagnostic
+only; checkpoint selection still uses validation `F-measure_no_offset`.
 
 View runs locally:
 

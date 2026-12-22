@@ -107,8 +107,9 @@ def train(
             checkouts.
         device: Device override; defaults to `config.optimization.device`.
         synthesizer_factory: Per-instrument synthesizer factory, for
-            tests and other dependency injection. Training and
-            validation audio uses `config.training_instruments`.
+            tests and other dependency injection. Loss loaders use
+            `config.training_instruments`; transcription scoring uses
+            `config.evaluation_instruments`.
 
     Returns:
         The run name, artifact paths, best metric, and epoch history.
@@ -288,6 +289,22 @@ def train(
                         val_loss=val_loss,
                         metric=score,
                     )
+
+                train_evaluation = run_evaluation(
+                    model,
+                    features,
+                    resolved_device,
+                    train_examples[: config.optimization.metric_examples],
+                    config,
+                    factory,
+                    batch_size=config.optimization.batch_size,
+                    num_workers=config.dataset.num_workers,
+                )
+                train_f_measure = train_evaluation.metrics[
+                    "F-measure_no_offset"
+                ]
+                metrics["train/F-measure_no_offset"] = train_f_measure
+                record["train/F-measure_no_offset"] = train_f_measure
 
                 model.train()
 
