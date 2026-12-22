@@ -5,7 +5,10 @@ import pytest
 import torch
 
 from scribr.deep_learning.common import fix_length
-from scribr.deep_learning.logmel_cnn import LogMelSpectrogram
+from scribr.deep_learning.logmel_cnn import (
+    DEFAULT_NUM_FRAMES,
+    LogMelSpectrogram,
+)
 
 
 def make_audio(seconds: float = 1.0) -> np.ndarray:
@@ -36,6 +39,15 @@ def test_features_are_fixed_length() -> None:
 
     assert result.shape == (16, 32)
     assert result.dtype == torch.float32
+
+
+def test_default_frame_count_aligns_with_melody_duration() -> None:
+    features = LogMelSpectrogram(n_fft=256, n_mels=16)
+    melody_frames = features.spectrogram(make_audio(8.0)).shape[-1]
+
+    assert melody_frames == DEFAULT_NUM_FRAMES
+    assert features.num_frames == melody_frames
+    assert features(make_audio(8.5)).shape == (16, melody_frames)
 
 
 def test_spectrogram_is_standardized() -> None:

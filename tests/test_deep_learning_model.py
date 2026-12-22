@@ -4,7 +4,10 @@ import pytest
 import torch
 
 from scribr.deep_learning.common import NUM_CLASSES
-from scribr.deep_learning.logmel_cnn import PitchSequenceCNN
+from scribr.deep_learning.logmel_cnn import (
+    DEFAULT_NUM_FRAMES,
+    PitchSequenceCNN,
+)
 
 
 def tiny_model(**overrides) -> PitchSequenceCNN:
@@ -45,7 +48,7 @@ def test_gradients_reach_every_parameter() -> None:
 
 def test_steps_can_differ_from_the_input_length() -> None:
     model = tiny_model(steps=64)
-    logits = model(torch.randn(1, 16, 733))
+    logits = model(torch.randn(1, 16, DEFAULT_NUM_FRAMES))
 
     assert logits.shape == (1, 64, NUM_CLASSES)
 

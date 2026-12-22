@@ -11,6 +11,10 @@ model sees every configured timbre during each epoch. Evaluation renders
 the same references with all four instruments, and the per-instrument
 split shows where each one lands.
 
+The default 690-frame input covers the 8-second melody at 120 BPM. The
+0.5-second synthesis release tail is cropped before the model resamples
+features onto the 64-step target grid.
+
 Runs are tracked in a local MLflow SQLite store. Nothing leaves the
 machine.
 
