@@ -263,6 +263,7 @@ def _train_arm(
             config.optimization,
             class_weights=True,
             class_weight_power=arm.power,
+            early_stopping_patience=None,
             primary_instrument=PRIMARY_INSTRUMENT.value,
         ),
     )

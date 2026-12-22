@@ -75,12 +75,16 @@ optimization before adding capacity or data.
 
 ## Training run
 
-The committed `config.json` is the first real run: 10,000 training
-melodies and 2,000 validation melodies, 30 epochs, AdamW with a cosine
-schedule. Training and validation draw seeded random samples from their
-whole splits instead of taking shard prefixes. Keep the validation seed
-and size fixed so scores stay comparable between runs; changing either
-selects a different validation sample.
+The committed `config.json` is the long training run: 10,000 training
+melodies and 2,000 validation melodies, up to 100 epochs, AdamW with a
+cosine schedule whose `T_max` is the planned 100 epochs. Training stops
+after 20 epochs without improvement in the same validation
+`F-measure_no_offset` used for checkpoint selection. Loss is logged every
+epoch; validation and training transcription curves are logged every
+metric epoch. Training and validation draw seeded random samples from
+their whole splits instead of taking shard prefixes. Keep the validation
+seed and size fixed so scores stay comparable between runs; changing
+either selects a different validation sample.
 
 For large splits, set `dataset.max_shards` or `validation.max_shards` in
 the JSON config to cap the number of shards read. The seed selects a
@@ -94,9 +98,34 @@ covers the actual selected pitch sequences.
 uv run python -m experiments.deep_learning.logmel_cnn.train
 ```
 
-Scale the training subset only if validation loss is still falling at
-the end. Double `dataset.max_examples` and rerun. A larger sample uses
-more of the split, but it is a new draw even when the seed stays fixed.
+## Data-scale comparison
+
+Compare data size against epochs at a fixed compute budget:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.scale
+```
+
+The default arms are 10,000 melodies for 100 epochs and 100,000 melodies
+for 10 epochs: 1,000,000 example views each, with comparable optimizer
+steps at the fixed batch size. The small arm uses the exact seeded draw
+from the long training run. The large arm extends that draw with seeded
+records not already selected, so the small subset is an exact prefix of
+the large one. Validation is loaded once and shared by both arms. Early
+stopping is disabled for this comparison so neither arm receives a
+smaller compute budget.
+
+If the large arm has strictly better best validation
+`F-measure_no_offset`, the runner also trains a scaled arm. The default
+`--scale-factor 2` doubles both data and epochs, producing 200,000
+melodies for 20 epochs (4,000,000 example views), and extends the large
+subset again. Use `--skip-scale-up` to run only the initial comparison.
+The report records planned and actual steps, epoch scores, and training
+and validation subset fingerprints in `scale.json` and `scale.md`.
+Subset extension makes another pass over the same split or configured
+`dataset.max_shards` bound.
+
+## Class weighting
 
 Training weighs the cross-entropy loss by tempered inverse token
 frequency. `HOLD` and `NOTE_OFF` together are the majority of the 90
@@ -133,9 +162,10 @@ uv run python -m experiments.deep_learning.logmel_cnn.ablation
 ```
 
 The defaults are the 8-epoch diagnostic scale: 1,024 training melodies
-and 128 validation melodies. Pass `--epochs 30 --train-examples 10000
---validation-examples 2000` to match the full run. Each arm writes its
-usual artifacts under `artifacts/<run name>/<arm>/`, and the
+and 128 validation melodies. Pass `--epochs 100 --train-examples 10000
+--validation-examples 2000` to match the long run's data and epoch
+budget. Each arm writes its usual artifacts under
+`artifacts/<run name>/<arm>/`, and the
 comparison is written as `ablation.json` and `ablation.md` in
 `artifacts/<run name>/`. A summary run tagged `ablation=class-weights`
 collects both scores in MLflow.
@@ -239,8 +269,8 @@ Every run logs to the `scribr-deep-learning` MLflow experiment:
   `val/<instrument>/F-measure_no_offset`
 - artifacts: `best.pt`, `config.json`, `history.json`
 - tags: git commit and dirty state, device, training instruments, the
-  primary metric label, and a SHA-256 fingerprint of the training
-  subset
+  primary metric label, and SHA-256 fingerprints of the training and
+  validation subsets
 
 Transcription scoring runs every `optimization.metric_interval` epochs
 and at the final epoch. Training and validation scores each use the
@@ -258,10 +288,10 @@ Run metadata lives in `mlflow.db` at the repository root. Artifacts stay
 in `mlruns/` beside the database; the migrated file store paths in the
 database point there.
 
-Tags and params are the reproducibility contract. The subset fingerprint
-covers the training pitch sequences, so two runs with the same seed,
-subset size, and fingerprint saw the same data even if the shard layout
-changed underneath.
+Tags and params are the reproducibility contract. The subset
+fingerprints cover the training and validation pitch sequences, so two
+runs with the same seed, subset size, and fingerprint saw the same data
+even if the shard layout changed underneath.
 
 ## Evaluation
 
@@ -307,6 +337,7 @@ experiments/deep_learning/logmel_cnn/
 ├── train.py     # training entry point
 ├── overfit.py   # tiny-subset overfit gate
 ├── ablation.py  # old vs tempered class weights
+├── scale.py     # fixed-compute data/epoch comparison and scale-up
 ├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point
 └── artifacts/   # gitignored checkpoints and reports

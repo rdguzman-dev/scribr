@@ -20,7 +20,9 @@ from experiments.deep_learning.common import inference, training
 from experiments.deep_learning.common.data import (
     RoundRobinMelodyDataset,
     default_synthesizer_factory,
+    extend_indexed_subset,
     load_examples,
+    load_indexed_examples,
     subset_fingerprint,
 )
 from experiments.deep_learning.common.inference import (
@@ -193,6 +195,32 @@ def test_config_defaults_missing_sampling_fields_for_old_checkpoints() -> None:
     assert config.validation.max_shards is None
 
 
+def test_config_round_trips_with_early_stopping(tmp_path: Path) -> None:
+    config = replace(
+        tiny_config(),
+        optimization=replace(
+            tiny_config().optimization, early_stopping_patience=3
+        ),
+    )
+    path = tmp_path / "config.json"
+
+    config.save(path)
+
+    assert TrainingConfig.load(path) == config
+    assert json.loads(path.read_text())["optimization"][
+        "early_stopping_patience"
+    ] == 3
+
+
+def test_config_defaults_early_stopping_for_old_checkpoints() -> None:
+    data = tiny_config().to_dict()
+    data["optimization"].pop("early_stopping_patience")
+
+    config = TrainingConfig.from_dict(data)
+
+    assert config.optimization.early_stopping_patience is None
+
+
 def test_config_round_trips_with_head_learning_rate(tmp_path: Path) -> None:
     config = tiny_config()
     config = replace(
@@ -238,6 +266,9 @@ def test_training_config_requires_an_instrument() -> None:
         lambda: OptimizationSpec(head_learning_rate=0.0),
         lambda: OptimizationSpec(head_learning_rate=-0.1),
         lambda: OptimizationSpec(metric_examples=0),
+        lambda: OptimizationSpec(metric_interval=0),
+        lambda: OptimizationSpec(early_stopping_patience=0),
+        lambda: OptimizationSpec(early_stopping_patience=-1),
         lambda: OptimizationSpec(class_weight_power=-0.1),
         lambda: OptimizationSpec(class_weight_power=1.1),
         lambda: OptimizationSpec(primary_instrument=""),
@@ -418,6 +449,24 @@ def test_load_examples_samples_the_whole_split(data_root: Path) -> None:
         example.pitch_sequence for example in nonbinding
     ]
     assert subset_fingerprint(first) == subset_fingerprint(nonbinding)
+
+
+def test_indexed_subset_extension_preserves_the_exact_small_draw(
+    data_root: Path,
+) -> None:
+    spec = DataSpec(
+        split="train", max_examples=4, seed=42, num_workers=0
+    )
+    small = load_indexed_examples(spec, root=data_root)
+    large = extend_indexed_subset(small, 8, root=data_root)
+
+    assert small.examples == load_examples(spec, root=data_root)
+    assert large.examples[:4] == small.examples
+    assert len(large.examples) == 8
+    assert len({index for index, _ in large.items}) == 8
+
+    with pytest.raises(ValueError, match="must exceed"):
+        extend_indexed_subset(small, 4, root=data_root)
 
 
 def test_load_examples_reads_only_the_bounded_shard_subset(
@@ -615,6 +664,12 @@ def test_train_logs_run_and_writes_artifacts(
 
     assert run.data.tags["training_instruments"] == "piano,violin"
     assert run.data.tags["device"] == "cpu"
+    assert run.data.tags["dataset.subset_sha256"] == subset_fingerprint(
+        load_examples(config.dataset, root=data_root)
+    )
+    assert run.data.tags["validation.subset_sha256"] == subset_fingerprint(
+        load_examples(config.validation, root=data_root)
+    )
     assert run.data.params["model.channels"] == "[4, 8]"
     assert run.data.params["optimization.learning_rate"] == "0.001"
     assert "val/loss" in run.data.metrics
@@ -769,6 +824,90 @@ def test_train_stop_early_runs_only_after_metric_epochs(
     )
     assert payload["epoch"] == 2
     assert result.best_checkpoint.is_file()
+
+
+def test_train_early_stops_on_validation_f_with_planned_cosine_schedule(
+    tmp_path: Path,
+    data_root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = tiny_config()
+    config = replace(
+        base,
+        features={"sample_rate": 22_050, "n_mels": 4},
+        model={"hidden": 4},
+        optimization=replace(
+            base.optimization,
+            epochs=8,
+            early_stopping_patience=2,
+        ),
+    )
+    train_subset = load_examples(config.dataset, root=data_root)
+    validation_subset = load_examples(config.validation, root=data_root)
+    validation_scores = iter([0.1, 0.2, 0.15, 0.25, 0.2, 0.2])
+    scheduler_periods: list[int] = []
+    real_scheduler = training.torch.optim.lr_scheduler.CosineAnnealingLR
+
+    def tracking_scheduler(*args: Any, **kwargs: Any) -> Any:
+        scheduler_periods.append(kwargs["T_max"])
+        return real_scheduler(*args, **kwargs)
+
+    def fake_run_evaluation(
+        _model: nn.Module,
+        _features: Any,
+        _device: torch.device,
+        examples: Sequence[MelodyExample],
+        evaluation_config: TrainingConfig,
+        _synthesizer_factory: Any,
+        **_kwargs: Any,
+    ) -> ExperimentEvaluation:
+        is_validation = tuple(examples) == tuple(
+            validation_subset[: config.optimization.metric_examples]
+        )
+        score = next(validation_scores) if is_validation else 0.99
+        return ExperimentEvaluation(
+            per_example=(),
+            metrics={"F-measure_no_offset": score},
+            grouped_metrics={
+                instrument.value: {"F-measure_no_offset": score}
+                for instrument in evaluation_config.evaluation_instruments
+            },
+            tempo=evaluation_config.synthesis.tempo,
+            metric_options={},
+        )
+
+    def fail_load(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("fixed subsets should bypass dataset loading")
+
+    monkeypatch.setattr(
+        training.torch.optim.lr_scheduler,
+        "CosineAnnealingLR",
+        tracking_scheduler,
+    )
+    monkeypatch.setattr(training, "run_evaluation", fake_run_evaluation)
+    monkeypatch.setattr(training, "load_examples", fail_load)
+
+    result = train(
+        config,
+        build_features=lambda spec: StubFeatures(),
+        build_model=lambda spec, features: StubModel(),
+        artifacts_dir=tmp_path / "artifacts",
+        run_name="validation-early-stop",
+        tracking_uri=tmp_path / "mlflow.db",
+        train_examples=train_subset,
+        validation_examples=validation_subset,
+        device="cpu",
+        synthesizer_factory=fake_factory,
+    )
+
+    assert [record["epoch"] for record in result.history] == [1, 2, 3, 4, 5, 6]
+    assert result.best_metric == 0.25
+    assert scheduler_periods == [8]
+    payload = torch.load(
+        result.best_checkpoint, map_location="cpu", weights_only=True
+    )
+    assert payload["epoch"] == 4
+    assert payload["metric"] == 0.25
 
 
 @pytest.mark.parametrize("metric_examples", [2, 4])
@@ -1012,6 +1151,7 @@ def test_run_ablation_trains_both_arms_and_writes_report(
             arm_config["optimization"]["class_weight_power"]
             == arm_result.arm.power
         )
+        assert arm_config["optimization"]["early_stopping_patience"] is None
         assert arm_config["optimization"]["primary_instrument"] == "piano"
 
     json_path, markdown_path = write_ablation_report(

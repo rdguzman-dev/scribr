@@ -2,6 +2,7 @@
 
 import hashlib
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -24,6 +25,24 @@ from scribr.synthesis import Instrument, Synthesizer
 from .spec import DataSpec, TrainingConfig
 
 
+@dataclass(frozen=True, slots=True)
+class IndexedSubset:
+    """A seeded subset that retains source indices for nested extension.
+
+    Attributes:
+        spec: Data specification that selected the subset.
+        items: `(dataset index, example)` pairs in selection order.
+    """
+
+    spec: DataSpec
+    items: tuple[tuple[int, MelodyExample], ...]
+
+    @property
+    def examples(self) -> list[MelodyExample]:
+        """Return the decoded examples in selection order."""
+        return [example for _, example in self.items]
+
+
 def load_examples(
     spec: DataSpec,
     *,
@@ -41,15 +60,78 @@ def load_examples(
         ValueError: If the split or selected shard subset contains fewer
             than `spec.max_examples` records.
     """
-    dataset = MelodyDataset(
+    return reservoir_sample(
+        _dataset(spec, root), spec.max_examples, seed=spec.seed
+    )
+
+
+def load_indexed_examples(
+    spec: DataSpec,
+    *,
+    root: str | Path | None = None,
+) -> IndexedSubset:
+    """Draw a subset and retain indices so a larger draw can contain it.
+
+    This performs the same seeded draw as `load_examples`; wrapping each
+    record in its dataset index does not change the random sequence.
+    """
+    dataset = _dataset(spec, root)
+    items = reservoir_sample(
+        enumerate(dataset), spec.max_examples, seed=spec.seed
+    )
+
+    return IndexedSubset(spec=spec, items=tuple(items))
+
+
+def extend_indexed_subset(
+    subset: IndexedSubset,
+    size: int,
+    *,
+    root: str | Path | None = None,
+) -> IndexedSubset:
+    """Extend a subset with seeded records not already selected.
+
+    The original records remain an exact prefix of the returned subset.
+    The extension makes another pass over the same split or bounded shard
+    subset and draws only from records outside the original subset.
+
+    Raises:
+        ValueError: If `size` does not exceed the current subset size or
+            the split has too few remaining records.
+    """
+    if size <= len(subset.items):
+        raise ValueError("extended subset size must exceed the current size")
+
+    spec = subset.spec
+    selected = {index for index, _ in subset.items}
+    remaining = (
+        item
+        for item in enumerate(_dataset(spec, root))
+        if item[0] not in selected
+    )
+    additional = reservoir_sample(
+        remaining,
+        size - len(subset.items),
+        seed=spec.seed,
+    )
+
+    return IndexedSubset(
+        spec=replace(spec, max_examples=size),
+        items=(*subset.items, *additional),
+    )
+
+
+def _dataset(
+    spec: DataSpec,
+    root: str | Path | None,
+) -> MelodyDataset:
+    return MelodyDataset(
         split=spec.split,
         root=root,
         max_shards=spec.max_shards,
         seed=spec.seed,
         shuffle=False,
     )
-
-    return reservoir_sample(dataset, spec.max_examples, seed=spec.seed)
 
 
 class RoundRobinMelodyDataset(Dataset):

@@ -196,6 +196,7 @@ class TrialParameters:
             min_learning_rate=self.min_learning_rate,
             weight_decay=self.weight_decay,
             metric_examples=METRIC_EXAMPLES,
+            early_stopping_patience=None,
             class_weights=True,
             class_weight_power=self.class_weight_power,
             primary_instrument=None,

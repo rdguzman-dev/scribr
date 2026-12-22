@@ -48,7 +48,7 @@
   "optimization": {
     "seed": 42,
     "batch_size": 64,
-    "epochs": 30,
+    "epochs": 100,
     "learning_rate": 0.001,
     "weight_decay": 0.0001,
     "min_learning_rate": 0.0001,
@@ -56,6 +56,7 @@
     "log_every_steps": 50,
     "metric_examples": 2000,
     "metric_interval": 1,
+    "early_stopping_patience": 20,
     "class_weights": true,
     "class_weight_power": 0.5,
     "primary_instrument": null,

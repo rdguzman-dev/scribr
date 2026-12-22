@@ -8,12 +8,14 @@ infrastructure in `common/`:
   `DataSpec`s. The `features` and `model` sections are plain mappings
   that the architecture's builders turn into objects.
 - `common/data.py` draws seeded random dataset subsets, optionally
-  bounded to a seeded shard subset, fingerprints them, builds the
+  bounded to a seeded shard subset, fingerprints them, supports exact
+  nested subset extensions for controlled comparisons, builds the
   per-instrument synthesizer factory, and assigns training instruments
   round-robin.
 - `common/training.py` owns the training loop, checkpointing, and MLflow
-  logging, with opt-in feature caching and metric-epoch early-stop
-  callbacks for tiny diagnostic runs.
+  logging, with opt-in feature caching, fixed-subset injection,
+  validation-F early stopping, and metric-epoch early-stop callbacks for
+  tiny diagnostic runs.
 - `common/inference.py` scores checkpoints with `mir_eval` and writes
   `report.json` and `report.md`.
 - `common/checkpoint.py` loads a checkpoint and rebuilds its config,
