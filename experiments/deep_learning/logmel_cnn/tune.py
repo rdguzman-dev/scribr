@@ -70,18 +70,19 @@ WEIGHT_DECAYS = (0.0, 1e-4, 1e-3)
 HOP_LENGTHS = (128, 256)
 N_MELS = (64, 128, 256)
 
-# Checkpoint selection uses more than the old 128-example pass, so a
-# single lucky or unlucky example cannot decide the run.
-METRIC_EXAMPLES = 256
+# Every compared run selects checkpoints on the same fixed validation
+# sample. The test split stays untouched until the config is frozen.
+VALIDATION_EXAMPLES = 2_000
+METRIC_EXAMPLES = VALIDATION_EXAMPLES
 
 STAGE1_TRAIN_EXAMPLES = 2_000
-STAGE1_VALIDATION_EXAMPLES = 256
+STAGE1_VALIDATION_EXAMPLES = VALIDATION_EXAMPLES
 STAGE1_EPOCHS = 8
 STAGE2_TRAIN_EXAMPLES = 5_000
-STAGE2_VALIDATION_EXAMPLES = 256
+STAGE2_VALIDATION_EXAMPLES = VALIDATION_EXAMPLES
 STAGE2_EPOCHS = 10
 FINAL_TRAIN_EXAMPLES = 10_000
-FINAL_VALIDATION_EXAMPLES = 1_000
+FINAL_VALIDATION_EXAMPLES = VALIDATION_EXAMPLES
 FINAL_EPOCHS = 30
 
 # The previous full run trained on piano only and was scored on all four
@@ -1295,9 +1296,10 @@ def _markdown(
         "",
         (
             "The baseline trained on piano only and used the old "
-            "128-example metric pass. The tuned search row uses the same "
-            "fixed 256-example validation subset as every trial. The final "
-            "run below uses the larger 1,000-example validation set."
+            "128-example metric pass. The default protocol uses the same "
+            f"fixed {METRIC_EXAMPLES:,}-example validation subset with "
+            f"seed {SEED} in every compared run; the test split stays "
+            "untouched until the config is frozen."
         ),
         "",
         "## Final validation and test",

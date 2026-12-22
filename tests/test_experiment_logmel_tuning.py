@@ -38,9 +38,11 @@ def test_search_space_matches_the_tuning_protocol() -> None:
     assert space["stage2"]["weight_decay"] == [0.0, 1e-4, 1e-3]
     assert space["representation"]["hop_length"] == [128, 256]
     assert space["representation"]["n_mels"] == [64, 128, 256]
-    assert space["fixed"]["metric_examples"] in {256, 512}
+    assert space["fixed"]["metric_examples"] == 2_000
     assert space["fixed"]["seed"] == 42
     assert space["fixed"]["primary_instrument"] is None
+    for stage in ("stage1", "stage2", "representation", "final"):
+        assert space[stage]["validation_examples"] == 2_000
 
 
 def test_stage_one_trials_cover_the_full_grid() -> None:
@@ -89,7 +91,7 @@ def test_trial_parameters_only_override_tunable_fields() -> None:
     assert config.optimization.class_weight_power == 0.75
     assert config.optimization.class_weights is True
     assert config.optimization.primary_instrument is None
-    assert config.optimization.metric_examples in {256, 512}
+    assert config.optimization.metric_examples == 2_000
     assert config.optimization.batch_size == base.optimization.batch_size
     assert config.optimization.gradient_clip == base.optimization.gradient_clip
     assert config.training_instruments == base.training_instruments

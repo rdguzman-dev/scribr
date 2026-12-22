@@ -698,10 +698,12 @@ def test_train_accepts_substituted_builders(
     assert result.best_checkpoint.is_file()
 
 
-def test_train_scores_a_fixed_training_subset_on_metric_epochs(
+@pytest.mark.parametrize("metric_examples", [2, 4])
+def test_train_scores_fixed_subsets_on_metric_epochs(
     tmp_path: Path,
     data_root: Path,
     monkeypatch: pytest.MonkeyPatch,
+    metric_examples: int,
 ) -> None:
     base = tiny_config()
     config = replace(
@@ -714,15 +716,15 @@ def test_train_scores_a_fixed_training_subset_on_metric_epochs(
             base.optimization,
             batch_size=2,
             epochs=4,
-            metric_examples=2,
+            metric_examples=metric_examples,
             metric_interval=2,
         ),
     )
     train_subset = tuple(
-        load_examples(config.dataset, root=data_root)[:2]
+        load_examples(config.dataset, root=data_root)[:metric_examples]
     )
     validation_subset = tuple(
-        load_examples(config.validation, root=data_root)[:2]
+        load_examples(config.validation, root=data_root)[:metric_examples]
     )
     assert train_subset != validation_subset
     calls: list[tuple[str, tuple[MelodyExample, ...]]] = []

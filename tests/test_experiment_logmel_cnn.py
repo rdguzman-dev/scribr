@@ -22,6 +22,15 @@ CONFIG_PATH = (
 )
 
 
+def test_committed_config_uses_2000_validation_melodies_for_selection() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+
+    assert config.validation.split == "validation"
+    assert config.validation.max_examples == 2_000
+    assert config.validation.seed == 42
+    assert config.optimization.metric_examples == 2_000
+
+
 def test_committed_config_builds_features_and_model() -> None:
     config = TrainingConfig.load(CONFIG_PATH)
     features = build_features(config.features)
