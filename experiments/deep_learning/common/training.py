@@ -84,6 +84,8 @@ def train(
     parameter_groups: ParameterGroups | None = None,
     soundfont_path: str | Path | None = None,
     data_root: str | Path | None = None,
+    train_examples: Sequence[MelodyExample] | None = None,
+    validation_examples: Sequence[MelodyExample] | None = None,
     device: str | None = None,
     synthesizer_factory: Callable[[Instrument], Synthesizer] | None = None,
     cache_features: bool = False,
@@ -108,6 +110,10 @@ def train(
             given.
         data_root: Dataset root override, for tests and non-default
             checkouts.
+        train_examples: Fixed training records, bypassing `load_examples`.
+            Useful for comparisons that must share an exact nested subset.
+        validation_examples: Fixed validation records, bypassing
+            `load_examples`. The same records can be shared by every arm.
         device: Device override; defaults to `config.optimization.device`.
         synthesizer_factory: Per-instrument synthesizer factory, for
             tests and other dependency injection. Loss loaders use
@@ -133,8 +139,16 @@ def train(
     resolved_device = resolve_device(device or config.optimization.device)
     torch.manual_seed(config.optimization.seed)
 
-    train_examples = load_examples(config.dataset, root=data_root)
-    validation_examples = load_examples(config.validation, root=data_root)
+    train_examples = (
+        list(train_examples)
+        if train_examples is not None
+        else load_examples(config.dataset, root=data_root)
+    )
+    validation_examples = (
+        list(validation_examples)
+        if validation_examples is not None
+        else load_examples(config.validation, root=data_root)
+    )
     features = build_features(config.features)
     model = build_model(config.model, config.features)
     model.to(resolved_device)
@@ -179,6 +193,7 @@ def train(
 
     history: list[dict[str, Any]] = []
     best_metric = float("-inf")
+    best_epoch = 0
     best_checkpoint = artifacts / "best.pt"
     last_checkpoint = artifacts / "last.pt"
     global_step = 0
@@ -204,6 +219,7 @@ def train(
         ),
         "metric": metric_label,
         "dataset.subset_sha256": subset_fingerprint(train_examples),
+        "validation.subset_sha256": subset_fingerprint(validation_examples),
         **git_metadata(),
     }
 
@@ -296,6 +312,7 @@ def train(
 
                 if score > best_metric:
                     best_metric = score
+                    best_epoch = epoch
                     _save_checkpoint(
                         best_checkpoint,
                         config,
@@ -334,11 +351,18 @@ def train(
                 metric=None,
             )
 
-            if (
+            callback_stop = False
+            if evaluate_metrics and stop_early is not None:
+                callback_stop = stop_early(record)
+
+            patience = config.optimization.early_stopping_patience
+            validation_stop = (
                 evaluate_metrics
-                and stop_early is not None
-                and stop_early(record)
-            ):
+                and patience is not None
+                and epoch - best_epoch >= patience
+            )
+
+            if callback_stop or validation_stop:
                 break
 
         config_path = artifacts / "config.json"

@@ -106,6 +106,9 @@ class OptimizationSpec:
         primary_instrument: Instrument whose `F-measure_no_offset`
             selects the best checkpoint, or `None` for the mean over
             all evaluation instruments.
+        early_stopping_patience: Epochs without validation
+            `F-measure_no_offset` improvement before stopping, or `None`
+            to train for the full schedule.
     """
 
     seed: int = 42
@@ -119,6 +122,7 @@ class OptimizationSpec:
     log_every_steps: int = 50
     metric_examples: int = 128
     metric_interval: int = 1
+    early_stopping_patience: int | None = None
     class_weights: bool = True
     class_weight_power: float = 0.5
     primary_instrument: str | None = None
@@ -161,6 +165,14 @@ class OptimizationSpec:
         if self.metric_interval < 1:
             raise ValueError("metric_interval must be positive")
 
+        if (
+            self.early_stopping_patience is not None
+            and self.early_stopping_patience < 1
+        ):
+            raise ValueError(
+                "early_stopping_patience must be positive or None"
+            )
+
         if not 0.0 <= self.class_weight_power <= 1.0:
             raise ValueError("class_weight_power must be in [0, 1]")
 
@@ -185,6 +197,7 @@ class OptimizationSpec:
             log_every_steps=data["log_every_steps"],
             metric_examples=data["metric_examples"],
             metric_interval=data["metric_interval"],
+            early_stopping_patience=data.get("early_stopping_patience"),
             class_weights=data["class_weights"],
             class_weight_power=data.get("class_weight_power", 0.5),
             primary_instrument=data.get("primary_instrument"),
@@ -205,6 +218,7 @@ class OptimizationSpec:
             "log_every_steps": self.log_every_steps,
             "metric_examples": self.metric_examples,
             "metric_interval": self.metric_interval,
+            "early_stopping_patience": self.early_stopping_patience,
             "class_weights": self.class_weights,
             "class_weight_power": self.class_weight_power,
             "primary_instrument": self.primary_instrument,
