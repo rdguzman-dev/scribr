@@ -28,16 +28,20 @@ class DataSpec:
     Attributes:
         split: Dataset split to stream.
         max_examples: Number of records to draw uniformly without
-            replacement from the whole split.
-        seed: Seed for the draw. The same split, size, and seed select
-            the same records.
+            replacement from the whole split or a bounded shard subset.
+        seed: Seed for shard selection and the record draw. The same
+            split, size, shard bound, and seed select the same records.
         num_workers: `DataLoader` workers used for this split.
+        max_shards: Maximum number of shards to read, or `None` to read
+            the whole split. A bounded draw is uniform only within the
+            selected shards.
     """
 
     split: str = "train"
     max_examples: int = 10_000
     seed: int = 42
     num_workers: int = 4
+    max_shards: int | None = None
 
     def __post_init__(self) -> None:
         if self.split not in SPLITS:
@@ -55,18 +59,22 @@ class DataSpec:
         if self.num_workers < 0:
             raise ValueError("num_workers must be non-negative")
 
+        if self.max_shards is not None and self.max_shards < 1:
+            raise ValueError("max_shards must be positive or None")
+
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> DataSpec:
         """Build a spec from its JSON-compatible mapping.
 
-        Configs written before random subset selection have no `seed`.
-        They keep the default seed so old checkpoints still load.
+        Missing `seed` and `max_shards` fields retain their defaults so
+        old checkpoints still load.
         """
         return cls(
             split=data["split"],
             max_examples=data["max_examples"],
             seed=data.get("seed", 42),
             num_workers=data["num_workers"],
+            max_shards=data.get("max_shards"),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -76,6 +84,7 @@ class DataSpec:
             "max_examples": self.max_examples,
             "seed": self.seed,
             "num_workers": self.num_workers,
+            "max_shards": self.max_shards,
         }
 
 

@@ -86,6 +86,57 @@ def test_max_examples_must_be_positive(data_root: Path) -> None:
         MelodyDataset(split="train", root=data_root, max_examples=0)
 
 
+def test_max_shards_selects_a_reproducible_subset(data_root: Path) -> None:
+    def collect(
+        seed: int,
+    ) -> tuple[tuple[Path, ...], list[tuple[int, ...]]]:
+        dataset = MelodyDataset(
+            split="train",
+            root=data_root,
+            max_shards=1,
+            seed=seed,
+        )
+        return dataset.shards, [
+            example.pitch_sequence for example in dataset
+        ]
+
+    first = collect(42)
+    second = collect(42)
+    other = collect(0)
+
+    assert len(first[0]) == 1
+    assert first == second
+    assert first != other
+
+
+def test_nonbinding_max_shards_preserves_the_full_stream(
+    data_root: Path,
+) -> None:
+    expected = MelodyDataset(split="train", root=data_root)
+    expected_examples = list(expected)
+
+    for max_shards in (2, 3):
+        dataset = MelodyDataset(
+            split="train",
+            root=data_root,
+            max_shards=max_shards,
+            seed=42,
+        )
+
+        assert dataset.shards == expected.shards
+        assert list(dataset) == expected_examples
+
+
+@pytest.mark.parametrize("max_shards", [0, -1])
+def test_max_shards_must_be_positive(
+    data_root: Path, max_shards: int
+) -> None:
+    with pytest.raises(ValueError, match="max_shards"):
+        MelodyDataset(
+            split="train", root=data_root, max_shards=max_shards
+        )
+
+
 def test_iteration_is_repeatable(data_root: Path) -> None:
     dataset = MelodyDataset(split="train", root=data_root, max_examples=8)
     first = [example.pitch_sequence for example in dataset]

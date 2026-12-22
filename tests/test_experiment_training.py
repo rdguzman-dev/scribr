@@ -52,6 +52,7 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
     build_model,
 )
 from scribr.data import MelodyDataset
+from scribr.data import dataset as dataset_module
 from scribr.deep_learning.common import NUM_CLASSES
 from scribr.representation import STEPS_PER_MELODY, Melody, MelodyExample
 from scribr.synthesis import Instrument
@@ -163,15 +164,33 @@ def test_config_round_trips_through_json(tmp_path: Path) -> None:
     assert TrainingConfig.load(path) == config
 
 
-def test_config_defaults_a_missing_seed_for_old_checkpoints() -> None:
+def test_config_round_trips_with_shard_bounds(tmp_path: Path) -> None:
+    config = replace(
+        tiny_config(),
+        dataset=replace(tiny_config().dataset, max_shards=1),
+        validation=replace(tiny_config().validation, max_shards=2),
+    )
+    path = tmp_path / "config.json"
+
+    config.save(path)
+
+    assert TrainingConfig.load(path) == config
+    assert json.loads(path.read_text())["dataset"]["max_shards"] == 1
+
+
+def test_config_defaults_missing_sampling_fields_for_old_checkpoints() -> None:
     data = tiny_config().to_dict()
-    data["dataset"].pop("seed")
-    data["validation"].pop("seed")
+
+    for section in ("dataset", "validation"):
+        data[section].pop("seed")
+        data[section].pop("max_shards")
 
     config = TrainingConfig.from_dict(data)
 
     assert config.dataset.seed == 42
     assert config.validation.seed == 42
+    assert config.dataset.max_shards is None
+    assert config.validation.max_shards is None
 
 
 def test_config_round_trips_with_head_learning_rate(tmp_path: Path) -> None:
@@ -214,6 +233,7 @@ def test_training_config_requires_an_instrument() -> None:
         lambda: DataSpec(max_examples=0),
         lambda: DataSpec(seed=-1),
         lambda: DataSpec(num_workers=-1),
+        lambda: DataSpec(max_shards=0),
         lambda: OptimizationSpec(epochs=0),
         lambda: OptimizationSpec(head_learning_rate=0.0),
         lambda: OptimizationSpec(head_learning_rate=-0.1),
@@ -362,6 +382,59 @@ def test_load_examples_samples_the_whole_split(data_root: Path) -> None:
         example.pitch_sequence for example in other
     ]
     assert first_pitches != ordered_pitches
+
+    nonbinding = load_examples(
+        replace(spec, max_shards=2), root=data_root
+    )
+    assert first_pitches == [
+        example.pitch_sequence for example in nonbinding
+    ]
+    assert subset_fingerprint(first) == subset_fingerprint(nonbinding)
+
+
+def test_load_examples_reads_only_the_bounded_shard_subset(
+    data_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[Path] = []
+    real_reader = dataset_module.TFRecordDataset
+
+    def tracking_reader(
+        path: str, *args: object, **kwargs: object
+    ) -> object:
+        opened.append(Path(path))
+        return real_reader(path, *args, **kwargs)
+
+    monkeypatch.setattr(
+        dataset_module, "TFRecordDataset", tracking_reader
+    )
+    spec = DataSpec(
+        split="train",
+        max_examples=4,
+        seed=42,
+        num_workers=0,
+        max_shards=1,
+    )
+
+    first = load_examples(spec, root=data_root)
+    first_opened = opened.copy()
+    opened.clear()
+    second = load_examples(spec, root=data_root)
+
+    assert len(first) == 4
+    assert len(first_opened) == 1
+    assert opened == first_opened
+    assert first == second
+    assert subset_fingerprint(first) == subset_fingerprint(second)
+
+    opened.clear()
+    load_examples(replace(spec, seed=0), root=data_root)
+    assert opened != first_opened
+    assert len(opened) == 1
+
+    opened.clear()
+    with pytest.raises(ValueError, match="contains only"):
+        load_examples(replace(spec, max_examples=12), root=data_root)
+    assert opened == first_opened
 
 
 def test_load_examples_rejects_a_short_split(data_root: Path) -> None:

@@ -52,6 +52,14 @@ whole splits instead of taking shard prefixes. Keep the validation seed
 and size fixed so scores stay comparable between runs; changing either
 selects a different validation sample.
 
+For large splits, set `dataset.max_shards` or `validation.max_shards` in
+the JSON config to cap the number of shards read. The seed selects a
+reproducible random shard subset before the reservoir draw; records are
+then sampled uniformly from only those shards. The selected shards must
+contain at least `max_examples` records. Omit `max_shards` or set it to
+`null` to retain the whole-split draw. The subset fingerprint still
+covers the actual selected pitch sequences.
+
 ```bash
 uv run python -m experiments.deep_learning.logmel_cnn.train
 ```
