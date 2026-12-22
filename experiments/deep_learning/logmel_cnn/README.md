@@ -46,7 +46,7 @@ best validation `F-measure_no_offset`.
 ## Training run
 
 The committed `config.json` is the first real run: 10,000 training
-melodies and 1,000 validation melodies, 30 epochs, AdamW with a cosine
+melodies and 2,000 validation melodies, 30 epochs, AdamW with a cosine
 schedule. Training and validation draw seeded random samples from their
 whole splits instead of taking shard prefixes. Keep the validation seed
 and size fixed so scores stay comparable between runs; changing either
@@ -104,7 +104,7 @@ uv run python -m experiments.deep_learning.logmel_cnn.ablation
 
 The defaults are the 8-epoch diagnostic scale: 1,024 training melodies
 and 128 validation melodies. Pass `--epochs 30 --train-examples 10000
---validation-examples 1000` to match the full run. Each arm writes its
+--validation-examples 2000` to match the full run. Each arm writes its
 usual artifacts under `artifacts/<run name>/<arm>/`, and the
 comparison is written as `ablation.json` and `ablation.md` in
 `artifacts/<run name>/`. A summary run tagged `ablation=class-weights`
@@ -125,14 +125,15 @@ uv run python -m experiments.deep_learning.logmel_cnn.tune
 ```
 
 Stage 1 screens the full `class_weight_power` by `learning_rate` grid
-on 2,000 training melodies, 256 validation melodies, and 8 epochs with
+on 2,000 training melodies, 2,000 validation melodies, and 8 epochs with
 seed 42. Stage 2 promotes the top three combinations, re-runs them on
 5,000 training melodies and 10 epochs, then searches `dropout` and
 `weight_decay` around the best optimizer setting. A representation-only
 ablation follows with the optimizer frozen, varying `hop_length` and
-`n_mels`. Every stage uses the same 256-example validation subset and
-selects on mean `F-measure_no_offset` across all four evaluation
-instruments. The test split is not scored until the config is frozen.
+`n_mels`. Every stage and the final run use the same 2,000-example
+validation subset and select on mean `F-measure_no_offset` across all
+four evaluation instruments. The test split is not scored until the
+config is frozen.
 
 | Knob | Values |
 | --- | --- |
@@ -145,8 +146,9 @@ instruments. The test split is not scored until the config is frozen.
 
 The search keeps the model channels, batch size, gradient clip, class
 weighting, synthesis settings, training instruments, and evaluation
-instruments fixed. It raises `optimization.metric_examples` from 128 to
-256 so checkpoint selection is not decided by a small metric pass.
+instruments fixed. It sets `optimization.metric_examples` to 2,000,
+matching the fixed validation sample so checkpoint selection is not
+decided by a small metric pass.
 
 `--top-k` changes how many stage-1 trials stage 2 promotes (default 3).
 `--skip-final` stops after the search, and `--skip-test` leaves the
