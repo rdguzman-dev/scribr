@@ -2,8 +2,8 @@
 
 The input is a log-mel spectrogram and the output is one logit vector
 per dataset step. The architecture is deliberately small: four
-convolutional blocks over the time-frequency plane, a temporal
-convolution, and a linear classifier. Attention, recurrence, and
+convolutional blocks over the time-frequency plane, frequency pooling,
+a temporal convolution, and a linear classifier. Recurrence and
 frame-level onset detection are left to later experiments.
 """
 
@@ -30,6 +30,8 @@ class PitchSequenceCNN(nn.Module):
         steps: Number of dataset steps to predict.
         num_classes: Size of the per-step class vocabulary.
         dropout: Dropout probability before the classifier.
+        frequency_reduction: `mean` for uniform frequency pooling or
+            `learned` for content-dependent frequency attention.
 
     Raises:
         ValueError: If `channels` is empty or a validation constraint
@@ -44,6 +46,7 @@ class PitchSequenceCNN(nn.Module):
         steps: int = STEPS_PER_MELODY,
         num_classes: int = NUM_CLASSES,
         dropout: float = DEFAULT_DROPOUT,
+        frequency_reduction: str = "mean",
     ) -> None:
         super().__init__()
 
@@ -67,6 +70,9 @@ class PitchSequenceCNN(nn.Module):
         if not 0.0 <= dropout < 1.0:
             raise ValueError("dropout must be in [0, 1)")
 
+        if frequency_reduction not in {"mean", "learned"}:
+            raise ValueError("frequency_reduction must be 'mean' or 'learned'")
+
         blocks: list[nn.Module] = []
         in_channels = 1
 
@@ -80,6 +86,7 @@ class PitchSequenceCNN(nn.Module):
         self.n_mels = int(n_mels)
         self.steps = int(steps)
         self.channels = channels
+        self.frequency_reduction = frequency_reduction
         self.blocks = nn.Sequential(*blocks)
         self.temporal = nn.Sequential(
             nn.Conv1d(channels[-1], channels[-1], kernel_size=5, padding=2),
@@ -89,6 +96,15 @@ class PitchSequenceCNN(nn.Module):
             nn.Dropout(dropout),
             nn.Linear(channels[-1], num_classes),
         )
+        self.frequency_attention = (
+            nn.Conv2d(channels[-1], 1, kernel_size=1, bias=False)
+            if frequency_reduction == "learned"
+            else None
+        )
+
+        if self.frequency_attention is not None:
+            # Uniform attention makes the learned arm start at mean pooling.
+            nn.init.zeros_(self.frequency_attention.weight)
 
     def forward(self, features: Tensor) -> Tensor:
         """Predict per-step class logits.
@@ -104,7 +120,13 @@ class PitchSequenceCNN(nn.Module):
             features = features.unsqueeze(1)
 
         hidden = self.blocks(features)
-        hidden = hidden.mean(dim=2)
+
+        if self.frequency_attention is None:
+            hidden = hidden.mean(dim=2)
+        else:
+            attention = F.softmax(self.frequency_attention(hidden), dim=2)
+            hidden = (hidden * attention).sum(dim=2)
+
         hidden = self.temporal(hidden)
         # Resample to the step grid. `adaptive_avg_pool1d` would be
         # equivalent, but MPS does not implement it for the

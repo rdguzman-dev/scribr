@@ -22,4 +22,5 @@ def build_model(
         channels=spec["channels"],
         steps=STEPS_PER_MELODY,
         dropout=spec["dropout"],
+        frequency_reduction=spec.get("frequency_reduction", "mean"),
     )
