@@ -1,10 +1,11 @@
 # Log-mel CNN
 
 The first deep learning experiment. A small CNN reads log-mel
-spectrograms of synthesized monophonic audio and predicts one class per
-dataset step: a MIDI pitch, `HOLD`, or `NOTE_OFF`. Predictions decode
-with `decode_pitch_sequence` and score with the shared `mir_eval` batch
-scorer, so results are comparable to the human baseline.
+spectrograms of synthesized monophonic audio. Its default joint head
+predicts one class per dataset step: a MIDI pitch, `HOLD`, or `NOTE_OFF`.
+An experimental factorized head separates pitch identity from note state.
+Both decode with `decode_pitch_sequence` and score with the shared
+`mir_eval` batch scorer, so results are comparable to the human baseline.
 
 Training assigns `training_instruments` to examples round-robin, so the
 model sees every configured timbre during each epoch. Evaluation renders
@@ -208,6 +209,42 @@ Set `model.frequency_reduction` to `learned` in a training config to use the
 new reduction outside the comparison. Omitting the field retains `mean`, so
 older checkpoints keep their original architecture.
 
+## Output-factorization comparison
+
+Compare the joint baseline with separate pitch and note-segmentation heads:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.factorization
+```
+
+The `joint` arm retains the 90-class softmax. The `factorized` arm uses an
+88-class pitch head and a three-class note-state head (`ONSET`, `HOLD`, and
+`NOTE_OFF`). Pitch targets carry the active pitch through holds and are
+ignored at note-off steps, while the state head learns note boundaries
+separately from pitch identity. Class weights are computed separately for
+the two heads.
+This encoding can represent repeated notes at the same pitch without
+coupling pitch identity to note boundaries.
+
+Both arms receive the exact same training and validation records and preserve
+the trunk, seeds, schedule, and early stopping. Checkpoints are still selected
+by `F-measure_no_offset` (or its configured primary-instrument variant). The
+report pairs offset-aware `F-measure` with the selection metric at each arm's
+selected epoch and includes per-epoch histories and factorized-minus-joint
+deltas. It writes `factorization.json` and `factorization.md`, with usual arm
+artifacts under `joint/` and `factorized/`.
+
+For a smaller diagnostic comparison, override the budget:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.factorization \
+  --epochs 8 --train-examples 1024 --validation-examples 128
+```
+
+Set `model.output_encoding` to `factorized` in a training config to use the
+new heads outside the comparison. Omitting the field retains `joint`, so older
+checkpoints keep their original architecture and state dictionaries.
+
 ## Hyperparameter tuning
 
 The tuning entry point searches the multi-instrument configuration in
@@ -371,6 +408,7 @@ experiments/deep_learning/logmel_cnn/
 ├── overfit.py   # tiny-subset overfit gate
 ├── ablation.py  # old vs tempered class weights
 ├── frequency.py # mean vs learned frequency-reduction comparison
+├── factorization.py # joint vs factorized pitch/note-state outputs
 ├── scale.py     # fixed-compute data/epoch comparison and scale-up
 ├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point

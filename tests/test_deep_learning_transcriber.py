@@ -7,7 +7,11 @@ from torch import nn
 
 from scribr.deep_learning.common import (
     NUM_CLASSES,
+    NUM_PITCH_CLASSES,
+    NUM_STATE_CLASSES,
     DeepLearningTranscriber,
+    FactorizedLogits,
+    factorized_targets,
     pitch_sequence_to_classes,
 )
 from scribr.deep_learning.logmel_cnn import LogMelSpectrogram
@@ -40,6 +44,34 @@ class StubModel(nn.Module):
         return logits.scatter(2, index, 1.0)
 
 
+class FactorizedStubModel(nn.Module):
+    """Return fixed pitch and state logits for a known token sequence."""
+
+    def __init__(self, sequence: tuple[int, ...]) -> None:
+        super().__init__()
+        classes = torch.tensor(pitch_sequence_to_classes(sequence))
+        pitch, state = factorized_targets(classes)
+        self.register_buffer("pitch", pitch)
+        self.register_buffer("state", state)
+
+    def forward(self, features: torch.Tensor) -> FactorizedLogits:
+        batch = features.shape[0]
+        steps = self.pitch.numel()
+        pitch_logits = torch.zeros(batch, steps, NUM_PITCH_CLASSES)
+        state_logits = torch.zeros(batch, steps, NUM_STATE_CLASSES)
+        pitch_index = (
+            self.pitch.clamp_min(0)
+            .view(1, steps, 1)
+            .expand(batch, steps, 1)
+        )
+        state_index = self.state.view(1, steps, 1).expand(batch, steps, 1)
+
+        return FactorizedLogits(
+            pitch=pitch_logits.scatter(2, pitch_index, 1.0),
+            state=state_logits.scatter(2, state_index, 1.0),
+        )
+
+
 def tiny_features() -> LogMelSpectrogram:
     return LogMelSpectrogram(
         sample_rate=22_050,
@@ -68,6 +100,24 @@ def test_predictions_decode_through_the_codec() -> None:
     audio = np.zeros(4096, dtype=np.float32)
 
     melody = transcriber.transcribe(audio, 22_050, 120.0)
+
+    assert melody == Melody(decode_pitch_sequence(sequence))
+
+
+def test_factorized_predictions_decode_through_the_codec() -> None:
+    sequence = (60, HOLD_TOKEN, 60, NOTE_OFF_TOKEN)
+    transcriber = DeepLearningTranscriber(
+        FactorizedStubModel(sequence),
+        tiny_features(),
+        training_tempo=120.0,
+        device="cpu",
+    )
+
+    melody = transcriber.transcribe(
+        np.zeros(4096, dtype=np.float32),
+        22_050,
+        120.0,
+    )
 
     assert melody == Melody(decode_pitch_sequence(sequence))
 

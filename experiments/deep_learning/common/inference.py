@@ -30,6 +30,7 @@ from scribr.deep_learning.common import (
     FeatureExtractor,
     SynthesizedMelodyDataset,
     melody_from_classes,
+    predicted_classes,
 )
 from scribr.representation import Melody, MelodyExample
 from scribr.synthesis import Instrument, Synthesizer
@@ -245,8 +246,9 @@ def _estimates(
 
     for batch_features, _ in loader:
         logits = model(batch_features.to(device))
+        classes = predicted_classes(logits)
 
-        for row in logits.argmax(dim=-1).cpu():
+        for row in classes.cpu():
             melodies.append(decode(row.tolist()))
 
     return melodies

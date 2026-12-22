@@ -1,10 +1,9 @@
-"""Convolutional model for per-step pitch-sequence classification.
+"""Convolutional models for per-step pitch-sequence classification.
 
-The input is a log-mel spectrogram and the output is one logit vector
-per dataset step. The architecture is deliberately small: four
-convolutional blocks over the time-frequency plane, frequency pooling,
-a temporal convolution, and a linear classifier. Recurrence and
-frame-level onset detection are left to later experiments.
+The input is a log-mel spectrogram. The joint model produces one 90-class
+logit vector per dataset step; the factorized model separates 88-class
+pitch identity from three-class note state. Both share the same small
+convolutional trunk, frequency pooling, and temporal convolution.
 """
 
 from collections.abc import Sequence
@@ -13,14 +12,106 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 
 from ...representation import STEPS_PER_MELODY
-from ..common.targets import NUM_CLASSES
+from ..common.targets import (
+    NUM_CLASSES,
+    NUM_PITCH_CLASSES,
+    NUM_STATE_CLASSES,
+    FactorizedLogits,
+)
 from .features import DEFAULT_N_MELS
 
 DEFAULT_CHANNELS = (32, 64, 128, 256)
 DEFAULT_DROPOUT = 0.1
 
 
-class PitchSequenceCNN(nn.Module):
+class _PitchSequenceTrunk(nn.Module):
+    frequency_attention: nn.Conv2d | None
+
+    def __init__(
+        self,
+        *,
+        n_mels: int,
+        channels: Sequence[int],
+        steps: int,
+        frequency_reduction: str,
+    ) -> None:
+        super().__init__()
+
+        if n_mels < 1:
+            raise ValueError("n_mels must be at least 1")
+
+        channels = tuple(int(channel) for channel in channels)
+
+        if not channels:
+            raise ValueError("channels must contain at least one block")
+
+        if any(channel < 1 for channel in channels):
+            raise ValueError("channels must be positive")
+
+        if steps < 1:
+            raise ValueError("steps must be at least 1")
+
+        if frequency_reduction not in {"mean", "learned"}:
+            raise ValueError("frequency_reduction must be 'mean' or 'learned'")
+
+        blocks: list[nn.Module] = []
+        in_channels = 1
+
+        for index, out_channels in enumerate(channels):
+            # The last block keeps time resolution so the temporal
+            # convolution and the step pooling still see fine detail.
+            pool = (2, 1) if index == len(channels) - 1 else (2, 2)
+            blocks.append(_conv_block(in_channels, out_channels, pool))
+            in_channels = out_channels
+
+        self.n_mels = int(n_mels)
+        self.steps = int(steps)
+        self.channels = channels
+        self.frequency_reduction = frequency_reduction
+        self.blocks = nn.Sequential(*blocks)
+        self.temporal = nn.Sequential(
+            nn.Conv1d(channels[-1], channels[-1], kernel_size=5, padding=2),
+            nn.ReLU(),
+        )
+
+    def _init_frequency_attention(self) -> None:
+        self.frequency_attention = (
+            nn.Conv2d(self.channels[-1], 1, kernel_size=1, bias=False)
+            if self.frequency_reduction == "learned"
+            else None
+        )
+
+        if self.frequency_attention is not None:
+            # Uniform attention makes learned pooling start at the mean.
+            nn.init.zeros_(self.frequency_attention.weight)
+
+    def _step_features(self, features: Tensor) -> Tensor:
+        if features.ndim == 3:
+            features = features.unsqueeze(1)
+
+        hidden = self.blocks(features)
+
+        if self.frequency_attention is None:
+            hidden = hidden.mean(dim=2)
+        else:
+            attention = F.softmax(self.frequency_attention(hidden), dim=2)
+            hidden = (hidden * attention).sum(dim=2)
+
+        hidden = self.temporal(hidden)
+        # Resample to the step grid. `adaptive_avg_pool1d` would be
+        # equivalent, but MPS does not implement it for the
+        # non-divisible sizes that arise here.
+        hidden = F.interpolate(
+            hidden,
+            size=self.steps,
+            mode="linear",
+            align_corners=False,
+        )
+
+        return hidden.transpose(1, 2)
+
+
+class PitchSequenceCNN(_PitchSequenceTrunk):
     """Map a log-mel spectrogram to one distribution over step classes.
 
     Args:
@@ -48,63 +139,25 @@ class PitchSequenceCNN(nn.Module):
         dropout: float = DEFAULT_DROPOUT,
         frequency_reduction: str = "mean",
     ) -> None:
-        super().__init__()
-
-        if n_mels < 1:
-            raise ValueError("n_mels must be at least 1")
-
-        channels = tuple(int(channel) for channel in channels)
-
-        if not channels:
-            raise ValueError("channels must contain at least one block")
-
-        if any(channel < 1 for channel in channels):
-            raise ValueError("channels must be positive")
-
-        if steps < 1:
-            raise ValueError("steps must be at least 1")
-
         if num_classes < 1:
             raise ValueError("num_classes must be at least 1")
 
         if not 0.0 <= dropout < 1.0:
             raise ValueError("dropout must be in [0, 1)")
 
-        if frequency_reduction not in {"mean", "learned"}:
-            raise ValueError("frequency_reduction must be 'mean' or 'learned'")
-
-        blocks: list[nn.Module] = []
-        in_channels = 1
-
-        for index, out_channels in enumerate(channels):
-            # The last block keeps time resolution so the temporal
-            # convolution and the step pooling still see fine detail.
-            pool = (2, 1) if index == len(channels) - 1 else (2, 2)
-            blocks.append(_conv_block(in_channels, out_channels, pool))
-            in_channels = out_channels
-
-        self.n_mels = int(n_mels)
-        self.steps = int(steps)
-        self.channels = channels
-        self.frequency_reduction = frequency_reduction
-        self.blocks = nn.Sequential(*blocks)
-        self.temporal = nn.Sequential(
-            nn.Conv1d(channels[-1], channels[-1], kernel_size=5, padding=2),
-            nn.ReLU(),
+        super().__init__(
+            n_mels=n_mels,
+            channels=channels,
+            steps=steps,
+            frequency_reduction=frequency_reduction,
         )
         self.classifier = nn.Sequential(
             nn.Dropout(dropout),
-            nn.Linear(channels[-1], num_classes),
+            nn.Linear(self.channels[-1], num_classes),
         )
-        self.frequency_attention = (
-            nn.Conv2d(channels[-1], 1, kernel_size=1, bias=False)
-            if frequency_reduction == "learned"
-            else None
-        )
-
-        if self.frequency_attention is not None:
-            # Uniform attention makes the learned arm start at mean pooling.
-            nn.init.zeros_(self.frequency_attention.weight)
+        # Keep classifier initialization ahead of attention initialization
+        # so mean and learned pooling start from identical classifier weights.
+        self._init_frequency_attention()
 
     def forward(self, features: Tensor) -> Tensor:
         """Predict per-step class logits.
@@ -116,29 +169,60 @@ class PitchSequenceCNN(nn.Module):
         Returns:
             A `(batch, steps, num_classes)` float tensor of logits.
         """
-        if features.ndim == 3:
-            features = features.unsqueeze(1)
+        return self.classifier(self._step_features(features))
 
-        hidden = self.blocks(features)
 
-        if self.frequency_attention is None:
-            hidden = hidden.mean(dim=2)
-        else:
-            attention = F.softmax(self.frequency_attention(hidden), dim=2)
-            hidden = (hidden * attention).sum(dim=2)
+class FactorizedPitchSequenceCNN(_PitchSequenceTrunk):
+    """Share the CNN trunk between pitch and note-state classifiers.
 
-        hidden = self.temporal(hidden)
-        # Resample to the step grid. `adaptive_avg_pool1d` would be
-        # equivalent, but MPS does not implement it for the
-        # non-divisible sizes that arise here.
-        hidden = F.interpolate(
-            hidden,
-            size=self.steps,
-            mode="linear",
-            align_corners=False,
+    Args:
+        n_mels: Number of mel channels in the input.
+        channels: Output channels of each convolutional block.
+        steps: Number of dataset steps to predict.
+        dropout: Dropout probability before each classifier.
+        frequency_reduction: `mean` for uniform frequency pooling or
+            `learned` for content-dependent frequency attention.
+
+    Raises:
+        ValueError: If a validation constraint is violated.
+    """
+
+    def __init__(
+        self,
+        *,
+        n_mels: int = DEFAULT_N_MELS,
+        channels: Sequence[int] = DEFAULT_CHANNELS,
+        steps: int = STEPS_PER_MELODY,
+        dropout: float = DEFAULT_DROPOUT,
+        frequency_reduction: str = "mean",
+    ) -> None:
+        if not 0.0 <= dropout < 1.0:
+            raise ValueError("dropout must be in [0, 1)")
+
+        super().__init__(
+            n_mels=n_mels,
+            channels=channels,
+            steps=steps,
+            frequency_reduction=frequency_reduction,
         )
+        self.pitch_classifier = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(self.channels[-1], NUM_PITCH_CLASSES),
+        )
+        self.state_classifier = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(self.channels[-1], NUM_STATE_CLASSES),
+        )
+        self._init_frequency_attention()
 
-        return self.classifier(hidden.transpose(1, 2))
+    def forward(self, features: Tensor) -> FactorizedLogits:
+        """Predict pitch and note-state logits for every dataset step."""
+        hidden = self._step_features(features)
+
+        return FactorizedLogits(
+            pitch=self.pitch_classifier(hidden),
+            state=self.state_classifier(hidden),
+        )
 
 
 def _conv_block(

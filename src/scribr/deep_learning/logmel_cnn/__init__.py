@@ -11,7 +11,12 @@ from .features import (
     DEFAULT_TOP_DB,
     LogMelSpectrogram,
 )
-from .model import DEFAULT_CHANNELS, DEFAULT_DROPOUT, PitchSequenceCNN
+from .model import (
+    DEFAULT_CHANNELS,
+    DEFAULT_DROPOUT,
+    FactorizedPitchSequenceCNN,
+    PitchSequenceCNN,
+)
 
 __all__ = [
     "DEFAULT_CHANNELS",
@@ -24,6 +29,7 @@ __all__ = [
     "DEFAULT_N_MELS",
     "DEFAULT_SAMPLE_RATE",
     "DEFAULT_TOP_DB",
+    "FactorizedPitchSequenceCNN",
     "LogMelSpectrogram",
     "PitchSequenceCNN",
 ]

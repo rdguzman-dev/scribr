@@ -36,6 +36,7 @@ from experiments.deep_learning.common.spec import (
 )
 from experiments.deep_learning.common.training import (
     EXPERIMENT,
+    _batch_loss,
     _make_optimizer,
     _train_epoch,
     flatten_config,
@@ -55,7 +56,19 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
 )
 from scribr.data import MelodyDataset
 from scribr.data import dataset as dataset_module
-from scribr.deep_learning.common import NUM_CLASSES
+from scribr.deep_learning.common import (
+    HOLD_CLASS,
+    NOTE_OFF_CLASS,
+    NUM_CLASSES,
+    NUM_PITCH_CLASSES,
+    NUM_STATE_CLASSES,
+    PITCH_IGNORE_INDEX,
+    FactorizedClassWeights,
+    FactorizedLogits,
+    factorized_targets,
+    token_to_class,
+)
+from scribr.deep_learning.logmel_cnn import FactorizedPitchSequenceCNN
 from scribr.representation import STEPS_PER_MELODY, Melody, MelodyExample
 from scribr.synthesis import Instrument
 
@@ -615,6 +628,41 @@ def test_train_epoch_aggregates_losses_over_tokens(
     )
 
 
+def test_factorized_batch_loss_ignores_note_off_pitch() -> None:
+    targets = torch.tensor(
+        [[token_to_class(60), HOLD_CLASS, NOTE_OFF_CLASS]]
+    )
+    logits = FactorizedLogits(
+        pitch=torch.randn(1, 3, NUM_PITCH_CLASSES),
+        state=torch.randn(1, 3, NUM_STATE_CLASSES),
+    )
+    pitch_targets, state_targets = factorized_targets(targets)
+    pitch_losses = F.cross_entropy(
+        logits.pitch.transpose(1, 2),
+        pitch_targets,
+        reduction="none",
+        ignore_index=PITCH_IGNORE_INDEX,
+    )
+    state_losses = F.cross_entropy(
+        logits.state.transpose(1, 2),
+        state_targets,
+        reduction="none",
+    )
+    expected = float(pitch_losses.sum() + state_losses.sum()) / 5
+
+    unweighted = _batch_loss(logits, targets, None)
+    ones = FactorizedClassWeights(
+        pitch=torch.ones(NUM_PITCH_CLASSES),
+        state=torch.ones(NUM_STATE_CLASSES),
+    )
+    weighted = _batch_loss(logits, targets, ones)
+
+    assert unweighted.loss_count == 5
+    assert float(unweighted.objective) == pytest.approx(expected)
+    assert float(weighted.objective) == pytest.approx(expected)
+    assert weighted.objective_weight == 5.0
+
+
 def test_train_logs_run_and_writes_artifacts(
     tmp_path: Path,
     data_root: Path,
@@ -779,6 +827,45 @@ def test_train_accepts_substituted_builders(
     )
 
     assert result.best_checkpoint.is_file()
+
+
+def test_train_factorized_model_end_to_end(
+    tmp_path: Path,
+    data_root: Path,
+) -> None:
+    base = tiny_config()
+    config = replace(
+        base,
+        model={**base.model, "output_encoding": "factorized"},
+    )
+
+    result = train(
+        config,
+        build_features=build_features,
+        build_model=build_model,
+        artifacts_dir=tmp_path / "artifacts",
+        run_name="factorized",
+        tracking_uri=tmp_path / "mlflow.db",
+        data_root=data_root,
+        device="cpu",
+        synthesizer_factory=fake_factory,
+    )
+
+    assert "val/loss" in result.history[0]
+    assert "F-measure_no_offset" in result.history[0]["metrics"]
+    assert "F-measure" in result.history[0]["metrics"]
+    payload = torch.load(
+        result.best_checkpoint,
+        map_location="cpu",
+        weights_only=True,
+    )
+    assert payload["config"]["model"]["output_encoding"] == "factorized"
+    model = build_model(
+        payload["config"]["model"],
+        payload["config"]["features"],
+    )
+    assert isinstance(model, FactorizedPitchSequenceCNN)
+    model.load_state_dict(payload["model_state_dict"])
 
 
 def test_train_stop_early_runs_only_after_metric_epochs(
