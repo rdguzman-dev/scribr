@@ -12,7 +12,8 @@ infrastructure in `common/`:
   per-instrument synthesizer factory, and assigns training instruments
   round-robin.
 - `common/training.py` owns the training loop, checkpointing, and MLflow
-  logging.
+  logging, with opt-in feature caching and metric-epoch early-stop
+  callbacks for tiny diagnostic runs.
 - `common/inference.py` scores checkpoints with `mir_eval` and writes
   `report.json` and `report.md`.
 - `common/checkpoint.py` loads a checkpoint and rebuilds its config,

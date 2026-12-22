@@ -66,6 +66,9 @@ class RoundRobinMelodyDataset(Dataset):
             `Instrument`.
         features: Feature extractor applied to the synthesized audio.
         instruments: Instruments assigned round-robin to the examples.
+        cache: Reuse each example's synthesized features and target on
+            later accesses. Persistent `DataLoader` workers retain their
+            own caches across epochs.
 
     Raises:
         ValueError: If `instruments` is empty.
@@ -77,6 +80,7 @@ class RoundRobinMelodyDataset(Dataset):
         synthesizer_factory: Callable[[Instrument], Synthesizer],
         features: FeatureExtractor,
         instruments: Sequence[Instrument],
+        cache: bool = False,
     ) -> None:
         if not instruments:
             raise ValueError("at least one training instrument is required")
@@ -85,15 +89,24 @@ class RoundRobinMelodyDataset(Dataset):
         self.synthesizer_factory = synthesizer_factory
         self.features = features
         self.instruments = tuple(instruments)
+        self.cache = cache
         self._datasets: dict[Instrument, SynthesizedMelodyDataset] = {}
+        self._cache: dict[int, tuple[Tensor, Tensor]] = {}
 
     def __len__(self) -> int:
         return len(self.examples)
 
     def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
-        instrument = self.instruments[index % len(self.instruments)]
+        if self.cache and index in self._cache:
+            return self._cache[index]
 
-        return self._dataset(instrument)[index]
+        instrument = self.instruments[index % len(self.instruments)]
+        item = self._dataset(instrument)[index]
+
+        if self.cache:
+            self._cache[index] = item
+
+        return item
 
     def _dataset(self, instrument: Instrument) -> SynthesizedMelodyDataset:
         dataset = self._datasets.get(instrument)

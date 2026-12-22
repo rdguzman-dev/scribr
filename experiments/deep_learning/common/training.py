@@ -49,6 +49,7 @@ ParameterGroups = Callable[
     [nn.Module, OptimizationSpec],
     Sequence[dict[str, Any]],
 ]
+StopCondition = Callable[[Mapping[str, Any]], bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +86,8 @@ def train(
     data_root: str | Path | None = None,
     device: str | None = None,
     synthesizer_factory: Callable[[Instrument], Synthesizer] | None = None,
+    cache_features: bool = False,
+    stop_early: StopCondition | None = None,
 ) -> TrainingResult:
     """Train one model and log the run to MLflow.
 
@@ -110,6 +113,12 @@ def train(
             tests and other dependency injection. Loss loaders use
             `config.training_instruments`; transcription scoring uses
             `config.evaluation_instruments`.
+        cache_features: Reuse synthesized features and targets in the
+            training and validation loaders. Intended for tiny repeated
+            subsets; persistent workers retain their own caches.
+        stop_early: Called with each completed metric-epoch record after
+            logging and checkpointing. Training stops when it returns
+            `True`.
 
     Returns:
         The run name, artifact paths, best metric, and epoch history.
@@ -144,6 +153,7 @@ def train(
         config,
         shuffle=True,
         num_workers=config.dataset.num_workers,
+        cache=cache_features,
     )
     validation_loader = _make_loader(
         validation_examples,
@@ -153,6 +163,7 @@ def train(
         config,
         shuffle=False,
         num_workers=config.validation.num_workers,
+        cache=cache_features,
     )
 
     optimizer = _make_optimizer(
@@ -237,7 +248,11 @@ def train(
                 **val_metrics,
             }
 
-            if _should_evaluate_metrics(epoch, config.optimization):
+            evaluate_metrics = _should_evaluate_metrics(
+                epoch, config.optimization
+            )
+
+            if evaluate_metrics:
                 evaluation = run_evaluation(
                     model,
                     features,
@@ -318,6 +333,13 @@ def train(
                 val_loss=val_loss,
                 metric=None,
             )
+
+            if (
+                evaluate_metrics
+                and stop_early is not None
+                and stop_early(record)
+            ):
+                break
 
         config_path = artifacts / "config.json"
         config.save(config_path)
@@ -543,12 +565,14 @@ def _make_loader(
     *,
     shuffle: bool,
     num_workers: int,
+    cache: bool = False,
 ) -> DataLoader:
     dataset = RoundRobinMelodyDataset(
         examples,
         factory,
         features,
         instruments,
+        cache=cache,
     )
     generator = torch.Generator()
     generator.manual_seed(config.optimization.seed)
