@@ -3,7 +3,11 @@
 from collections.abc import Mapping
 from typing import Any
 
-from scribr.deep_learning.logmel_cnn import LogMelSpectrogram, PitchSequenceCNN
+from scribr.deep_learning.logmel_cnn import (
+    FactorizedPitchSequenceCNN,
+    LogMelSpectrogram,
+    PitchSequenceCNN,
+)
 from scribr.representation import STEPS_PER_MELODY
 
 
@@ -15,9 +19,21 @@ def build_features(spec: Mapping[str, Any]) -> LogMelSpectrogram:
 def build_model(
     spec: Mapping[str, Any],
     features: Mapping[str, Any],
-) -> PitchSequenceCNN:
+) -> PitchSequenceCNN | FactorizedPitchSequenceCNN:
     """Build the model described by `spec` for `features["n_mels"]`."""
-    return PitchSequenceCNN(
+    output_encoding = spec.get("output_encoding", "joint")
+    model_class = {
+        "joint": PitchSequenceCNN,
+        "factorized": FactorizedPitchSequenceCNN,
+    }.get(output_encoding)
+
+    if model_class is None:
+        raise ValueError(
+            "output_encoding must be 'joint' or 'factorized', got "
+            f"{output_encoding!r}"
+        )
+
+    return model_class(
         n_mels=features["n_mels"],
         channels=spec["channels"],
         steps=STEPS_PER_MELODY,

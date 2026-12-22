@@ -18,14 +18,14 @@ from ...representation import Melody
 from ...synthesis.synthesizer import DEFAULT_TEMPO_BPM
 from ...transcription import validate_transcription_inputs
 from .features import FeatureExtractor, fix_length
-from .targets import melody_from_classes
+from .targets import melody_from_classes, predicted_classes
 
 
 class DeepLearningTranscriber:
     """Transcribe mono audio into a `Melody` with a pitch-sequence model.
 
     Args:
-        model: Trained model returning `(batch, steps, classes)` logits.
+        model: Trained model returning joint logits or `FactorizedLogits`.
         features: Feature extractor the model was trained with.
         training_tempo: Tempo in BPM used during training. Audio
             rendered at another tempo is resampled onto that grid.
@@ -94,7 +94,9 @@ class DeepLearningTranscriber:
         with torch.no_grad():
             logits = self.model(features.unsqueeze(0).to(self.device))
 
-        return self.decode(logits.argmax(dim=-1)[0].tolist())
+        classes = predicted_classes(logits)
+
+        return self.decode(classes[0].tolist())
 
 
 def _stretch_tempo(features: Tensor, factor: float) -> Tensor:

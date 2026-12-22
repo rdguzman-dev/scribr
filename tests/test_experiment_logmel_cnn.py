@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from experiments.deep_learning.common.spec import TrainingConfig
 from experiments.deep_learning.logmel_cnn.pipeline import (
     build_features,
@@ -9,6 +11,7 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
 )
 from scribr.deep_learning.logmel_cnn import (
     DEFAULT_NUM_FRAMES,
+    FactorizedPitchSequenceCNN,
     LogMelSpectrogram,
     PitchSequenceCNN,
 )
@@ -52,6 +55,28 @@ def test_committed_config_builds_features_and_model() -> None:
     assert isinstance(model, PitchSequenceCNN)
     assert model.channels == tuple(config.model["channels"])
     assert model.frequency_reduction == "mean"
+
+
+def test_model_builder_supports_factorized_output() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+    model = build_model(
+        {**config.model, "output_encoding": "factorized"},
+        config.features,
+    )
+
+    assert isinstance(model, FactorizedPitchSequenceCNN)
+    assert model.pitch_classifier[-1].out_features == 88
+    assert model.state_classifier[-1].out_features == 3
+
+
+def test_model_builder_rejects_unknown_output_encoding() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+
+    with pytest.raises(ValueError, match="output_encoding"):
+        build_model(
+            {**config.model, "output_encoding": "unknown"},
+            config.features,
+        )
 
 
 def test_model_builder_supports_learned_frequency_reduction() -> None:

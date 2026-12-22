@@ -27,8 +27,14 @@ from experiments.common.tracking import (
     start_run,
 )
 from scribr.deep_learning.common import (
+    PITCH_IGNORE_INDEX,
+    FactorizedClassWeights,
+    FactorizedLogits,
     FeatureExtractor,
     class_weights,
+    factorized_class_weights,
+    factorized_targets,
+    predicted_classes,
     token_group_masks,
 )
 from scribr.representation import MelodyExample
@@ -50,6 +56,18 @@ ParameterGroups = Callable[
     Sequence[dict[str, Any]],
 ]
 StopCondition = Callable[[Mapping[str, Any]], bool]
+_ModelOutput = torch.Tensor | FactorizedLogits
+_LossWeight = torch.Tensor | FactorizedClassWeights | None
+
+
+@dataclass(frozen=True, slots=True)
+class _BatchLoss:
+    objective: torch.Tensor
+    objective_sum: torch.Tensor
+    unweighted_sum: torch.Tensor
+    objective_weight: float
+    loss_count: int
+    predictions: torch.Tensor
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,14 +216,20 @@ def train(
     last_checkpoint = artifacts / "last.pt"
     global_step = 0
 
-    loss_weight = None
+    loss_weight: _LossWeight = None
     primary_instrument = config.optimization.primary_instrument
 
     if config.optimization.class_weights:
-        loss_weight = class_weights(
-            train_examples,
-            power=config.optimization.class_weight_power,
-        ).to(resolved_device)
+        if config.model.get("output_encoding") == "factorized":
+            loss_weight = factorized_class_weights(
+                train_examples,
+                power=config.optimization.class_weight_power,
+            ).to(resolved_device)
+        else:
+            loss_weight = class_weights(
+                train_examples,
+                power=config.optimization.class_weight_power,
+            ).to(resolved_device)
 
     metric_label = (
         f"{primary_instrument}/F-measure_no_offset"
@@ -441,6 +465,91 @@ def _make_optimizer(
     )
 
 
+def _batch_loss(
+    logits: _ModelOutput,
+    targets: torch.Tensor,
+    loss_weight: _LossWeight,
+) -> _BatchLoss:
+    if isinstance(logits, FactorizedLogits):
+        return _factorized_batch_loss(logits, targets, loss_weight)
+
+    if isinstance(loss_weight, FactorizedClassWeights):
+        raise TypeError("joint logits require joint class weights")
+
+    token_losses = F.cross_entropy(
+        logits.transpose(1, 2), targets, reduction="none"
+    )
+    unweighted_sum = token_losses.sum()
+
+    if loss_weight is None:
+        objective_sum = unweighted_sum
+        objective_weight = float(targets.numel())
+    else:
+        batch_weights = loss_weight[targets]
+        objective_sum = (token_losses * batch_weights).sum()
+        objective_weight = float(batch_weights.detach().sum())
+
+    return _BatchLoss(
+        objective=objective_sum / objective_weight,
+        objective_sum=objective_sum,
+        unweighted_sum=unweighted_sum,
+        objective_weight=objective_weight,
+        loss_count=targets.numel(),
+        predictions=predicted_classes(logits),
+    )
+
+
+def _factorized_batch_loss(
+    logits: FactorizedLogits,
+    targets: torch.Tensor,
+    loss_weight: _LossWeight,
+) -> _BatchLoss:
+    if loss_weight is not None and not isinstance(
+        loss_weight, FactorizedClassWeights
+    ):
+        raise TypeError("factorized logits require factorized class weights")
+
+    pitch_targets, state_targets = factorized_targets(targets)
+    pitch_losses = F.cross_entropy(
+        logits.pitch.transpose(1, 2),
+        pitch_targets,
+        reduction="none",
+        ignore_index=PITCH_IGNORE_INDEX,
+    )
+    state_losses = F.cross_entropy(
+        logits.state.transpose(1, 2),
+        state_targets,
+        reduction="none",
+    )
+    active_pitch = pitch_targets != PITCH_IGNORE_INDEX
+    unweighted_sum = pitch_losses.sum() + state_losses.sum()
+    loss_count = int(active_pitch.sum()) + targets.numel()
+
+    if loss_weight is None:
+        objective_sum = unweighted_sum
+        objective_weight = float(loss_count)
+    else:
+        pitch_weights = (
+            loss_weight.pitch[pitch_targets.clamp_min(0)] * active_pitch
+        )
+        state_weights = loss_weight.state[state_targets]
+        objective_sum = (pitch_losses * pitch_weights).sum() + (
+            state_losses * state_weights
+        ).sum()
+        objective_weight = float(
+            (pitch_weights.sum() + state_weights.sum()).detach()
+        )
+
+    return _BatchLoss(
+        objective=objective_sum / objective_weight,
+        objective_sum=objective_sum,
+        unweighted_sum=unweighted_sum,
+        objective_weight=objective_weight,
+        loss_count=loss_count,
+        predictions=predicted_classes(logits),
+    )
+
+
 def _train_epoch(
     model: nn.Module,
     loader: DataLoader,
@@ -449,18 +558,21 @@ def _train_epoch(
     optimization: OptimizationSpec,
     *,
     start_step: int,
-    loss_weight: torch.Tensor | None,
+    loss_weight: _LossWeight,
 ) -> tuple[dict[str, float], int]:
     """Train for one epoch and return its metrics and final step.
 
     The weighted loss divides by the sum of the sample weights seen in
     the epoch, not by the token count, so the epoch mean stays exact
-    when the loader shuffles examples. `train/loss_unweighted` drops
-    the weights and is the counterpart of the unweighted `val/loss`.
+    when the loader shuffles examples. Factorized losses include both
+    heads and ignore pitch targets at note-off steps.
+    `train/loss_unweighted` drops the weights and is the counterpart of
+    the unweighted `val/loss`.
     """
     weighted_total = 0.0
     weight_total = 0.0
     unweighted_total = 0.0
+    loss_positions = 0
     correct = 0
     positions = 0
     step = start_step
@@ -471,38 +583,31 @@ def _train_epoch(
 
         optimizer.zero_grad(set_to_none=True)
         logits = model(batch_features)
-        token_losses = F.cross_entropy(
-            logits.transpose(1, 2), targets, reduction="none"
-        )
-
-        if loss_weight is None:
-            loss = token_losses.mean()
-            batch_weight = float(targets.numel())
-        else:
-            batch_weights = loss_weight[targets]
-            loss = (token_losses * batch_weights).sum() / batch_weights.sum()
-            batch_weight = float(batch_weights.detach().sum())
-
-        loss.backward()
+        batch_loss = _batch_loss(logits, targets, loss_weight)
+        batch_loss.objective.backward()
         grad_norm = torch.nn.utils.clip_grad_norm_(
             model.parameters(), optimization.gradient_clip
         )
         optimizer.step()
 
         step += 1
-        weighted_total += float(loss.detach()) * batch_weight
-        weight_total += batch_weight
-        unweighted_total += float(token_losses.detach().sum())
-        correct += int((logits.detach().argmax(-1) == targets).sum())
+        weighted_total += float(batch_loss.objective_sum.detach())
+        weight_total += batch_loss.objective_weight
+        unweighted_total += float(batch_loss.unweighted_sum.detach())
+        loss_positions += batch_loss.loss_count
+        correct += int(
+            (batch_loss.predictions.detach() == targets).sum()
+        )
         positions += targets.numel()
 
         if step % optimization.log_every_steps == 0:
             log_metrics(
                 {
-                    "train/loss": float(loss.detach()),
+                    "train/loss": float(batch_loss.objective.detach()),
                     "train/loss_unweighted": float(
-                        token_losses.detach().mean()
-                    ),
+                        batch_loss.unweighted_sum.detach()
+                    )
+                    / batch_loss.loss_count,
                     "train/grad_norm": float(grad_norm),
                     "train/learning_rate": optimizer.param_groups[0]["lr"],
                 },
@@ -515,7 +620,7 @@ def _train_epoch(
     return (
         {
             "train/loss": weighted_total / weight_total,
-            "train/loss_unweighted": unweighted_total / positions,
+            "train/loss_unweighted": unweighted_total / loss_positions,
             "train/token_accuracy": correct / positions,
         },
         step,
@@ -533,10 +638,12 @@ def _validation_metrics(
     `val/loss` means the same thing across weighted and unweighted runs.
     `train/loss_unweighted` follows the same convention.
     Pitch, hold, and note-off accuracy are logged separately because
-    overall token accuracy hides a collapse to one class.
+    overall token accuracy hides a collapse to one class. For factorized
+    models, loss averages both heads over their valid target positions.
     """
     model.eval()
     total_loss = 0.0
+    loss_positions = 0
     correct = 0
     positions = 0
     group_correct: dict[str, int] = {}
@@ -548,12 +655,11 @@ def _validation_metrics(
             targets = targets.to(device)
 
             logits = model(batch_features)
-            loss = F.cross_entropy(
-                logits.transpose(1, 2), targets, reduction="sum"
-            )
-            predictions = logits.argmax(-1)
+            batch_loss = _batch_loss(logits, targets, None)
+            predictions = batch_loss.predictions
 
-            total_loss += float(loss)
+            total_loss += float(batch_loss.unweighted_sum)
+            loss_positions += batch_loss.loss_count
             correct += int((predictions == targets).sum())
             positions += targets.numel()
 
@@ -569,7 +675,7 @@ def _validation_metrics(
         raise ValueError("validation loader produced no examples")
 
     metrics = {
-        "val/loss": total_loss / positions,
+        "val/loss": total_loss / loss_positions,
         "val/token_accuracy": correct / positions,
     }
 
