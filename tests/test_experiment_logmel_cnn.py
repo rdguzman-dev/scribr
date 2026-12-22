@@ -51,3 +51,29 @@ def test_committed_config_builds_features_and_model() -> None:
     assert features.num_frames == DEFAULT_NUM_FRAMES
     assert isinstance(model, PitchSequenceCNN)
     assert model.channels == tuple(config.model["channels"])
+    assert model.frequency_reduction == "mean"
+
+
+def test_model_builder_supports_learned_frequency_reduction() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+    model = build_model(
+        {**config.model, "frequency_reduction": "learned"},
+        config.features,
+    )
+
+    assert model.frequency_reduction == "learned"
+    assert model.frequency_attention is not None
+
+
+def test_model_builder_defaults_legacy_configs_to_mean_pooling() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+    model_spec = {
+        key: value
+        for key, value in config.model.items()
+        if key != "frequency_reduction"
+    }
+
+    model = build_model(model_spec, config.features)
+
+    assert model.frequency_reduction == "mean"
+    assert model.frequency_attention is None

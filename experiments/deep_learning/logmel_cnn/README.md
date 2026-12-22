@@ -175,6 +175,39 @@ other instruments do not affect selection. Set
 `optimization.primary_instrument` in a config to apply that rule to a
 regular run; `null` keeps the overall mean.
 
+## Frequency-reduction comparison
+
+Compare the current frequency mean with learned frequency attention:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.frequency
+```
+
+The `mean` arm reproduces the configured baseline. The `learned` arm applies
+a 1x1 convolution to the convolutional features, normalizes the resulting
+scores across frequency at each time step, and takes an attention-weighted
+sum before temporal modeling. Its attention weights start at zero, so the
+initial function is uniform mean pooling and can learn to retain frequency
+information from there.
+
+Both arms receive the exact same training and validation records. Everything
+else in the config is preserved, including seeds, schedule, checkpoint
+metric, and early stopping. The runner compares best validation
+`F-measure_no_offset` (or the configured primary-instrument variant), writes
+`frequency.json` and `frequency.md`, and logs a summary run to MLflow. Each
+arm retains its usual checkpoints and history under `mean/` and `learned/`.
+For a smaller diagnostic run, override the budget without changing the
+comparison protocol:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.frequency \
+  --epochs 8 --train-examples 1024 --validation-examples 128
+```
+
+Set `model.frequency_reduction` to `learned` in a training config to use the
+new reduction outside the comparison. Omitting the field retains `mean`, so
+older checkpoints keep their original architecture.
+
 ## Hyperparameter tuning
 
 The tuning entry point searches the multi-instrument configuration in
@@ -337,6 +370,7 @@ experiments/deep_learning/logmel_cnn/
 ├── train.py     # training entry point
 ├── overfit.py   # tiny-subset overfit gate
 ├── ablation.py  # old vs tempered class weights
+├── frequency.py # mean vs learned frequency-reduction comparison
 ├── scale.py     # fixed-compute data/epoch comparison and scale-up
 ├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point

@@ -36,14 +36,33 @@ def test_forward_shape_from_four_dimensional_input() -> None:
     assert logits.shape == (2, 8, NUM_CLASSES)
 
 
-def test_gradients_reach_every_parameter() -> None:
-    model = tiny_model()
+@pytest.mark.parametrize("frequency_reduction", ["mean", "learned"])
+def test_gradients_reach_every_parameter(
+    frequency_reduction: str,
+) -> None:
+    model = tiny_model(frequency_reduction=frequency_reduction)
     logits = model(torch.randn(2, 16, 40))
 
     logits.square().mean().backward()
 
     for name, parameter in model.named_parameters():
         assert parameter.grad is not None, name
+
+    if frequency_reduction == "learned":
+        assert model.frequency_attention is not None
+        weight_grad = model.frequency_attention.weight.grad
+        assert weight_grad is not None
+        assert torch.any(weight_grad != 0)
+
+
+def test_learned_frequency_reduction_starts_at_mean_pooling() -> None:
+    torch.manual_seed(7)
+    baseline = tiny_model().eval()
+    torch.manual_seed(7)
+    learned = tiny_model(frequency_reduction="learned").eval()
+    features = torch.randn(2, 16, 40)
+
+    torch.testing.assert_close(learned(features), baseline(features))
 
 
 def test_steps_can_differ_from_the_input_length() -> None:
@@ -62,6 +81,7 @@ def test_steps_can_differ_from_the_input_length() -> None:
         {"steps": 0},
         {"dropout": 1.0},
         {"dropout": -0.1},
+        {"frequency_reduction": "max"},
     ],
 )
 def test_invalid_model_parameters_raise(overrides: dict) -> None:
