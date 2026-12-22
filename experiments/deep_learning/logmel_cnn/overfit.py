@@ -129,6 +129,7 @@ def run_overfit(
             weight_decay=0.0,
             metric_examples=examples,
             metric_interval=min(METRIC_INTERVAL, epochs),
+            early_stopping_patience=None,
             primary_instrument=None,
         ),
     )

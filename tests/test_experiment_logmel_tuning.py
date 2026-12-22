@@ -92,6 +92,7 @@ def test_trial_parameters_only_override_tunable_fields() -> None:
     assert config.optimization.class_weights is True
     assert config.optimization.primary_instrument is None
     assert config.optimization.metric_examples == 2_000
+    assert config.optimization.early_stopping_patience is None
     assert config.optimization.batch_size == base.optimization.batch_size
     assert config.optimization.gradient_clip == base.optimization.gradient_clip
     assert config.training_instruments == base.training_instruments

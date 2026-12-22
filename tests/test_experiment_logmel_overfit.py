@@ -135,6 +135,7 @@ def test_run_overfit_uses_one_fixed_subset_and_cached_features(
     assert config.optimization.min_learning_rate == 0.0
     assert config.optimization.metric_examples == 4
     assert config.optimization.metric_interval == 3
+    assert config.optimization.early_stopping_patience is None
     assert captured["cache_features"] is True
     assert captured["stop_early"](
         {

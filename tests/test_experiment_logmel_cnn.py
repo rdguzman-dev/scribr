@@ -31,6 +31,15 @@ def test_committed_config_uses_2000_validation_melodies_for_selection() -> None:
     assert config.optimization.metric_examples == 2_000
 
 
+def test_committed_config_uses_a_long_validation_f_schedule() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+
+    assert config.dataset.max_examples == 10_000
+    assert config.optimization.epochs == 100
+    assert config.optimization.early_stopping_patience == 20
+    assert config.optimization.primary_instrument is None
+
+
 def test_committed_config_builds_features_and_model() -> None:
     config = TrainingConfig.load(CONFIG_PATH)
     features = build_features(config.features)
