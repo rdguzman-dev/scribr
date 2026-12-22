@@ -1,7 +1,7 @@
 """Tests for the deep learning training experiment infrastructure."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -360,6 +360,34 @@ def test_round_robin_dataset_uses_each_training_instrument(
     ]
 
 
+@pytest.mark.parametrize(("cache", "expected_calls"), [(False, 2), (True, 1)])
+def test_round_robin_dataset_optionally_caches_features(
+    data_root: Path,
+    cache: bool,
+    expected_calls: int,
+) -> None:
+    config = tiny_config()
+    examples = load_examples(
+        DataSpec(split="train", max_examples=1, seed=7, num_workers=0),
+        root=data_root,
+    )
+    factory = InstrumentRecordingFactory()
+    dataset = RoundRobinMelodyDataset(
+        examples,
+        factory,
+        build_features(config.features),
+        (Instrument.PIANO,),
+        cache=cache,
+    )
+
+    first = dataset[0]
+    second = dataset[0]
+
+    assert len(factory.calls) == expected_calls
+    assert torch.equal(first[0], second[0])
+    assert torch.equal(first[1], second[1])
+
+
 def test_load_examples_samples_the_whole_split(data_root: Path) -> None:
     ordered = list(MelodyDataset(split="train", root=data_root))
     spec = DataSpec(
@@ -695,6 +723,51 @@ def test_train_accepts_substituted_builders(
         synthesizer_factory=fake_factory,
     )
 
+    assert result.best_checkpoint.is_file()
+
+
+def test_train_stop_early_runs_only_after_metric_epochs(
+    tmp_path: Path,
+    data_root: Path,
+) -> None:
+    base = tiny_config()
+    config = replace(
+        base,
+        features={"sample_rate": 22_050, "n_mels": 4},
+        model={"hidden": 4},
+        optimization=replace(
+            base.optimization,
+            epochs=3,
+            metric_interval=2,
+        ),
+    )
+    callback_epochs: list[int] = []
+
+    def stop_at_second_epoch(record: Mapping[str, Any]) -> bool:
+        callback_epochs.append(int(record["epoch"]))
+        return True
+
+    result = train(
+        config,
+        build_features=lambda spec: StubFeatures(),
+        build_model=lambda spec, features: StubModel(),
+        artifacts_dir=tmp_path / "artifacts",
+        run_name="early-stop",
+        tracking_uri=tmp_path / "mlflow.db",
+        data_root=data_root,
+        device="cpu",
+        synthesizer_factory=fake_factory,
+        stop_early=stop_at_second_epoch,
+    )
+
+    assert callback_epochs == [2]
+    assert [record["epoch"] for record in result.history] == [1, 2]
+    payload = torch.load(
+        tmp_path / "artifacts" / "last.pt",
+        map_location="cpu",
+        weights_only=True,
+    )
+    assert payload["epoch"] == 2
     assert result.best_checkpoint.is_file()
 
 

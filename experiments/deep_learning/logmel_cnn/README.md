@@ -43,6 +43,36 @@ Artifacts land in `artifacts/<run name>/`: `best.pt`, `last.pt`,
 `config.json`, and `history.json`. `best.pt` is the checkpoint with the
 best validation `F-measure_no_offset`.
 
+## Tiny-subset overfit gate
+
+Run the reusable gate before architecture or data-scale comparisons:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.overfit
+```
+
+The gate draws 64 piano melodies from one seeded training shard (seed
+42), trains with batch size 16 for up to 200 epochs, and disables dropout
+and weight decay. It caches features across epochs and scores
+transcription every five epochs. Training stops as soon as the final
+model's unweighted loss on the same fixed subset is at most `0.05` and
+training `F-measure_no_offset` is greater than zero. The validation
+loader draws that same training subset to measure final-model loss; this
+is not a generalization score.
+
+The command exits zero on pass and non-zero on failure. It writes
+`overfit.json` and `overfit.md` alongside the usual checkpoints,
+`config.json`, and `history.json`, and logs a summary run to MLflow.
+Use `--examples`, `--epochs`, or `--batch-size` to override the diagnostic
+budget without changing the pass criteria.
+
+A real CPU run on 2026-12-22 passed at epoch 55 with same-subset loss
+`0.045938` and training `F-measure_no_offset` `0.993999`. The subset
+SHA-256 was
+`38b8d073dcc9b0f9470aba11be02a907f538fb1042c08b3614dca7dfbcd1aae8`.
+If this gate fails, investigate target encoding, feature alignment, and
+optimization before adding capacity or data.
+
 ## Training run
 
 The committed `config.json` is the first real run: 10,000 training
@@ -275,6 +305,7 @@ experiments/deep_learning/logmel_cnn/
 ├── config.json  # the full training run's configuration
 ├── pipeline.py  # log-mel feature and CNN builders
 ├── train.py     # training entry point
+├── overfit.py   # tiny-subset overfit gate
 ├── ablation.py  # old vs tempered class weights
 ├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point
