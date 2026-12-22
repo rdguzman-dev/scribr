@@ -31,15 +31,23 @@ def load_examples(
 ) -> list[MelodyExample]:
     """Draw `spec.max_examples` records from a split without replacement.
 
-    The draw covers the whole split and uses `spec.seed`, so the same
-    split, size, and seed select the same records. The stream is held in
-    memory only up to `spec.max_examples` decoded examples.
+    By default, the draw covers the whole split. When `spec.max_shards`
+    is set, `spec.seed` first selects a bounded random shard subset and
+    the draw covers only those shards. The same split, size, shard bound,
+    and seed select the same records. The stream is held in memory only
+    up to `spec.max_examples` decoded examples.
 
     Raises:
-        ValueError: If the split contains fewer than `spec.max_examples`
-            records.
+        ValueError: If the split or selected shard subset contains fewer
+            than `spec.max_examples` records.
     """
-    dataset = MelodyDataset(split=spec.split, root=root, shuffle=False)
+    dataset = MelodyDataset(
+        split=spec.split,
+        root=root,
+        max_shards=spec.max_shards,
+        seed=spec.seed,
+        shuffle=False,
+    )
 
     return reservoir_sample(dataset, spec.max_examples, seed=spec.seed)
 

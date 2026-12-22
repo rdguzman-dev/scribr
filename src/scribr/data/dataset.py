@@ -16,6 +16,7 @@ examples.
 """
 
 import os
+import random
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -65,8 +66,12 @@ class MelodyDataset(IterableDataset):
             of records. The subset each worker yields is a prefix of the
             record in its assigned shards; official split boundaries are
             always preserved.
-        seed: Seed for the optional shuffle. Subsetting itself is
-            deterministic; the seed only controls shuffle order.
+        max_shards: If given, select at most this many shards with a
+            seeded random draw before splitting them across workers.
+            Selected shards retain filename order. `None` reads every
+            shard.
+        seed: Seed for optional shard selection and shuffle. Record
+            prefix subsetting itself is deterministic.
         shuffle: Shuffle the selected subset with `shuffle_buffer`
             before yielding.
         shuffle_buffer_size: Size of the bounded shuffle window,
@@ -86,6 +91,7 @@ class MelodyDataset(IterableDataset):
         *,
         root: str | Path | None = None,
         max_examples: int | None = None,
+        max_shards: int | None = None,
         seed: int | None = None,
         shuffle: bool = False,
         shuffle_buffer_size: int = 10_000,
@@ -98,11 +104,15 @@ class MelodyDataset(IterableDataset):
         if max_examples is not None and max_examples < 1:
             raise ValueError("max_examples must be at least 1")
 
+        if max_shards is not None and max_shards < 1:
+            raise ValueError("max_shards must be at least 1")
+
         if shuffle_buffer_size < 1:
             raise ValueError("shuffle_buffer_size must be at least 1")
 
         self.split = split
         self.max_examples = max_examples
+        self.max_shards = max_shards
         self.seed = seed
         self.shuffle = shuffle
         self.shuffle_buffer_size = shuffle_buffer_size
@@ -114,25 +124,31 @@ class MelodyDataset(IterableDataset):
         )
 
         split_dir = self.root / self.split
-        self._shards: tuple[Path, ...] = tuple(
-            sorted(split_dir.glob("*.tfrecord"))
-        )
+        shards = tuple(sorted(split_dir.glob("*.tfrecord")))
 
-        if not self._shards:
+        if not shards:
             raise FileNotFoundError(
                 _missing_split_message(split_dir, self.split)
             )
 
+        if max_shards is not None and max_shards < len(shards):
+            shards = tuple(
+                sorted(random.Random(seed).sample(shards, max_shards))
+            )
+
+        self._shards = shards
+
     @property
     def shards(self) -> tuple[Path, ...]:
-        """The shard files backing this split, in iteration order."""
+        """The selected shard files, in iteration order."""
         return self._shards
 
     def __repr__(self) -> str:
         return (
             f"MelodyDataset(split={self.split!r}, root={str(self.root)!r}, "
-            f"shards={len(self._shards)}, max_examples={self.max_examples!r}, "
-            f"seed={self.seed!r}, shuffle={self.shuffle!r})"
+            f"shards={len(self._shards)}, max_shards={self.max_shards!r}, "
+            f"max_examples={self.max_examples!r}, seed={self.seed!r}, "
+            f"shuffle={self.shuffle!r})"
         )
 
     def _shards_in_this_process(self) -> tuple[Path, ...]:
