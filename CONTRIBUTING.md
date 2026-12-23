@@ -9,8 +9,8 @@ supervised deep learning approaches, and LLM transcribers:
 - `scribr.data` streams the TFRecord dataset on demand.
 - `scribr.synthesis` renders a `Melody` to audio with FluidSynth.
 - `scribr.algorithmic` estimates notes with pYIN and spectral onset detection.
-- `scribr.llm` sends in-memory WAV audio to Qwen (the default) or Gemini
-  and validates note tables.
+- `scribr.llm` sends in-memory WAV audio to OpenAI (the default), Qwen, or
+  Gemini and validates note tables.
 - `scribr.deep_learning` trains per-step pitch-sequence models and
   exposes them through `Transcriber`. Shared dataset, target, and
   transcription code lives in `common/`, and each architecture has its

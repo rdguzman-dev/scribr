@@ -230,12 +230,13 @@ def test_default_config_matches_baseline_synthesis() -> None:
         Path(experiment.__file__).parent / "config.json"
     )
     algorithmic = ExperimentSpec.load("experiments/algorithmic/config.json")
+    assert config.experiment == "llm_openai"
     assert config.dataset == DatasetSpec("test", 4)
     assert config.instruments == algorithmic.instruments
     assert config.synthesis == algorithmic.synthesis
 
 
-def test_default_cli_records_qwen_provider_and_endpoint(
+def test_default_cli_records_openai_provider_and_endpoint(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
@@ -244,27 +245,27 @@ def test_default_cli_records_qwen_provider_and_endpoint(
 
     def respond(request: httpx2.Request) -> httpx2.Response:
         received.append(request)
-        events = [
-            {
-                "choices": [
-                    {"delta": {"content": "A4, 0, 1"}, "finish_reason": "stop"}
-                ]
-            },
-            {"choices": [], "usage": {"prompt_tokens": 123}},
-        ]
         return httpx2.Response(
             200,
-            text="".join(
-                "data: " + json.dumps(event) + "\n\n" for event in events
-            )
-            + "data: [DONE]\n\n",
+            json={
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {"type": "output_text", "text": "A4, 0, 1"}
+                        ],
+                    }
+                ],
+                "usage": {"input_tokens": 123},
+            },
         )
 
     client = httpx2.Client(
-        base_url="https://ws-test.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/",
+        base_url="https://api.openai.com/v1/",
         transport=httpx2.MockTransport(respond),
     )
-    monkeypatch.setenv("QWEN_API_KEY", "offline-qwen-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-openai-key")
     monkeypatch.setattr(
         implementation.httpx2, "Client", MagicMock(return_value=client)
     )
@@ -273,24 +274,19 @@ def test_default_cli_records_qwen_provider_and_endpoint(
         source,
         output,
         "--model",
-        "qwen3.8-omni-flash",
-        "--base-url",
-        "https://ws-test.ap-southeast-1.maas.aliyuncs.com/api/v1",
+        "gpt-6.3-astra",
         provider=None,
     )
     report = json.loads((_latest_run(output) / "report.json").read_text())
-    assert report["experiment"] == "llm_qwen"
-    assert report["llm"]["provider"] == "qwen"
+    assert report["experiment"] == "llm_openai"
+    assert report["llm"]["provider"] == "openai"
     assert report["overall"]["F-measure_no_offset"] == 1
-    assert report["parameters"]["qwen_base_url"].endswith(
-        "/compatible-mode/v1/"
-    )
     records = json.loads((_latest_run(output) / "responses.json").read_text())
-    prompt = json.loads(received[0].content)["messages"][0]["content"][0][
-        "text"
-    ]
+    request = json.loads(received[0].content)
+    prompt = request["input"][0]["content"][0]["text"]
+    assert received[0].url.path == "/v1/responses"
     assert records["setup"]["prompt"] == prompt
-    assert "Timing check:" in prompt
+    assert "Timing check:" not in prompt
     assert records["examples"][0]["prompt_tokens"] == 123
     assert records["summary"]["new_prompt_tokens"] == 123
 

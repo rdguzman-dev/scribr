@@ -93,7 +93,7 @@ def main() -> None:
         "--model", help="override LLM_MODEL or SCRIBR_LLM_MODEL"
     )
     parser.add_argument(
-        "--provider", choices=("gemini", "openai", "qwen"), default="qwen"
+        "--provider", choices=("gemini", "openai", "qwen"), default="openai"
     )
     parser.add_argument("--base-url", help="override QWEN_BASE_URL")
     parser.add_argument("--unquantized", action="store_true")

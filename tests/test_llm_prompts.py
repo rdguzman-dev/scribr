@@ -152,8 +152,8 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
     )
 
 
-def test_qwen_is_the_default_provider() -> None:
-    assert LLMConfig().provider == "qwen"
+def test_openai_is_the_default_provider() -> None:
+    assert LLMConfig().provider == "openai"
     assert transcription_prompt(120, 4) == transcription_prompt(
-        120, 4, provider="qwen"
+        120, 4, provider="openai"
     )

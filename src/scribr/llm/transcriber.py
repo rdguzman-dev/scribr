@@ -55,7 +55,7 @@ class LLMConfig:
         min_interval_seconds: Minimum interval between API request starts.
         retry_delay_seconds: Initial exponential backoff, capped at 60 s.
         max_output_tokens: Output budget; truncated responses are rejected.
-        provider: `qwen`, `gemini`, or `openai`; defaults to Qwen.
+        provider: `qwen`, `gemini`, or `openai`; defaults to OpenAI.
         qwen_base_url: Regional Qwen endpoint, defaulting to `QWEN_BASE_URL`.
         trim_leading_silence: Crop leading samples below `silence_threshold`,
             then restore their duration in the returned note times.
@@ -71,7 +71,7 @@ class LLMConfig:
     min_interval_seconds: float = 1.0
     retry_delay_seconds: float = 2.0
     max_output_tokens: int = 8192
-    provider: str = "qwen"
+    provider: str = "openai"
     qwen_base_url: str | None = None
     trim_leading_silence: bool = False
     silence_threshold: float = 2 / 32768
@@ -166,11 +166,11 @@ class LLMConfig:
 class LLMTranscriber:
     """Implement `Transcriber` using inline WAV audio and LLM note tables.
 
-    Qwen is the default provider and uses `QWEN_API_KEY` with `QWEN_BASE_URL`.
-    Gemini reads `LLM_API_KEY`, falling back to `GEMINI_API_KEY`. OpenAI uses
-    `OPENAI_API_KEY` with the Responses API. Silence and valid cached responses
-    need no credentials. Failures raise an error and leave diagnostics in
-    `last_record`; the evaluation harness decides how to score them.
+    OpenAI is the default provider and uses `OPENAI_API_KEY` with the Responses
+    API. Qwen uses `QWEN_API_KEY` with `QWEN_BASE_URL`. Gemini reads
+    `LLM_API_KEY`, falling back to `GEMINI_API_KEY`. Silence and valid cached
+    responses need no credentials. Failures raise an error and leave diagnostics
+    in `last_record`; the evaluation harness decides how to score them.
     """
 
     def __init__(
