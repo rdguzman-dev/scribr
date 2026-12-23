@@ -1,28 +1,26 @@
-# Qwen, Gemini, and OpenAI transcription
+# OpenAI, Qwen, and Gemini transcription
 
 `scribr.llm.LLMTranscriber` implements the unchanged `Transcriber` protocol.
 It receives synthesized mono floating-point audio, sample rate, and tempo.
 `scribr.wav.encode_wav` encodes mono PCM16 WAV bytes in memory; the request
 sends these bytes inline without a temporary file or a Files API upload.
-Qwen is the default provider. Gemini and OpenAI are available only when
-explicitly selected with `--provider gemini` / `--provider openai` or the
+OpenAI is the default provider. Qwen and Gemini are available only when
+explicitly selected with `--provider qwen` / `--provider gemini` or the
 equivalent `LLMConfig` setting. All providers share the same WAV encoder,
 note-table parser, canonical `Melody`, and evaluation metrics.
 
 ## Setup
 
-Run `uv sync`. Qwen is the default, so set `QWEN_API_KEY` and `QWEN_BASE_URL`
-in your terminal environment or ignored `.env`, and set `LLM_MODEL` to an
-audio-input-capable Qwen model ID such as `qwen3.8-omni-flash`.
+Run `uv sync`. OpenAI is the default, so set `OPENAI_API_KEY` in your terminal
+environment or ignored `.env`, and set `LLM_MODEL=gpt-6.3-astra`.
 `SCRIBR_LLM_MODEL` remains a supported fallback; `LLM_MODEL` takes precedence
 when present. There is no hardcoded model default. `--model` overrides either
 environment variable. Keys are read only from the environment and never
 placed in configs, prompts, reports, or caches.
 Setting variables in one terminal does not set them in other terminals.
 `.env` files are ignored by Git but are not automatically loaded.
-To load a local `.env` containing `QWEN_API_KEY`, `QWEN_BASE_URL`,
-`LLM_MODEL`, and optionally `SCRIBR_SOUNDFONT`, use uv's explicit
-environment-file option:
+To load a local `.env` containing `OPENAI_API_KEY`, `LLM_MODEL`, and
+optionally `SCRIBR_SOUNDFONT`, use uv's explicit environment-file option:
 
 ```bash
 uv run --env-file .env python -m experiments.llm.evaluate
@@ -30,16 +28,18 @@ uv run --env-file .env python -m experiments.llm.evaluate
 
 Use this same prefix with the evaluation options below. Do not commit `.env`.
 
-### Qwen3.8-Omni-Flash (default)
+### Qwen3.8-Omni-Flash (explicit)
 
-The Qwen base URL must match the key's region and workspace, for example
+Select Qwen with `--provider qwen` or `LLMConfig(provider="qwen")`. Set
+`QWEN_API_KEY` and `QWEN_BASE_URL` in the environment or ignored `.env`. The
+Qwen base URL must match the key's region and workspace, for example
 `https://WORKSPACE.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`.
 A console URL ending in `/api/v1` is normalized to `/compatible-mode/v1`
 on the same host. Credentials or query parameters in the URL are rejected.
 
 ```bash
 uv run --env-file .env python -m experiments.llm.evaluate \
-  --model qwen3.8-omni-flash \
+  --provider qwen --model qwen3.8-omni-flash \
   --config experiments/llm/validation_config.json \
   --max-examples 4 --max-attempts 1 \
   --trim-leading-silence \
@@ -80,8 +80,8 @@ recorded in report parameters. It addresses models that reset time zero to
 the first sounding note. It does not correct other timing or pitch errors.
 
 Qwen credentials are read only from `QWEN_API_KEY`; the adapter does not
-fall back to the Gemini key. Model Studio quotas and billing apply to live
-requests. The unit tests mock the HTTP stream and make no paid calls.
+fall back to the Gemini or OpenAI keys. Model Studio quotas and billing apply
+to live requests. The unit tests mock the HTTP stream and make no paid calls.
 
 ### Gemini (explicit)
 
@@ -104,10 +104,11 @@ timeout, a minimum interval, and exponential backoff for transient HTTP
 failures. Invalid or incomplete tables also consume this same retry budget.
 Authentication and other permanent HTTP errors fail immediately.
 
-### GPT-6.3 Astra (OpenAI explicit)
+### GPT-6.3 Astra (OpenAI default)
 
-Select OpenAI with `--provider openai` or `LLMConfig(provider="openai")`.
-Set `OPENAI_API_KEY` and `LLM_MODEL=gpt-6.3-astra` in the environment, or pass
+OpenAI is the default provider and can also be selected with
+`--provider openai` or `LLMConfig(provider="openai")`. Set `OPENAI_API_KEY`
+and `LLM_MODEL=gpt-6.3-astra` in the environment, or pass
 `--model gpt-6.3-astra`. The key is read only from `OPENAI_API_KEY`; it never
 falls back to the Qwen or Gemini credentials. The
 [official model catalog](https://platform.openai.com/docs/models/gpt-6.3-astra)
@@ -133,7 +134,7 @@ For a four-example validation pilot with at most four API requests:
 
 ```bash
 uv run --env-file .env python -m experiments.llm.evaluate \
-  --provider openai --model gpt-6.3-astra --prompt-version v0 \
+  --model gpt-6.3-astra --prompt-version v0 \
   --config experiments/llm/validation_config.json \
   --max-examples 4 --max-attempts 1 --max-output-tokens 8192 \
   --trim-leading-silence \
@@ -253,9 +254,9 @@ payloads are never saved. The library's `transcribe()` still raises
 `LLMTranscriptionError`; this scoring policy belongs to the LLM experiment.
 
 The full prompt for the first selected example is printed before cache lookup
-or the first request, including Qwen timing instructions. Each attempt's exact
-prompt, including any format-repair suffix, is saved. No reference note table
-or evaluated example's notes enter a prompt.
+or the first request, including provider-specific instructions when present.
+Each attempt's exact prompt, including any format-repair suffix, is saved. No
+reference note table or evaluated example's notes enter a prompt.
 
 Run outputs are `predictions/*.txt`, `report.json`, and `report.md`, using common
 `mir_eval` scoring and report utilities:
@@ -337,12 +338,13 @@ To repeat a study for output variability, use a fresh run name and `--no-cache`
 for every version. A replay of successful cached answers is not an independent
 model sample.
 
-For a four-example study (at most 16 requests with one attempt per example):
+To repeat the four-example Qwen study (at most 16 requests with one attempt
+per example), select Qwen explicitly:
 
 ```bash
 for version in v0 v1-control v2-attacks v3-timing; do
   uv run --env-file .env python -m experiments.llm.evaluate \
-    --model qwen3.8-omni-flash \
+    --provider qwen --model qwen3.8-omni-flash \
     --prompt-version "$version" --run-name my-validation-01 \
     --config experiments/llm/validation_config.json \
     --artifacts-dir experiments/llm/artifacts/prompt-validation \

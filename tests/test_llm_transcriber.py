@@ -35,6 +35,7 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.delenv("SCRIBR_LLM_MODEL", raising=False)
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("QWEN_API_KEY", raising=False)
     monkeypatch.delenv("QWEN_BASE_URL", raising=False)
     return constructor
