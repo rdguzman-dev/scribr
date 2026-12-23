@@ -281,6 +281,38 @@ Set `model.temporal_context` to `bigru` in a training config to use recurrence
 outside the comparison. Omitting the field retains `none`, so older
 checkpoints keep their original architecture and state dictionaries.
 
+## Feature-resolution comparison
+
+Compare the configured analysis window with a shorter window:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.resolution
+```
+
+The `baseline` arm retains `features.n_fft` from `config.json` (2,048 samples,
+about 92.88 ms at 22,050 Hz). The `short` arm changes only `n_fft` to 1,024
+samples (about 46.44 ms) by default. Both arms retain `hop_length=256` and
+`num_frames=690`, so the comparison isolates window duration rather than
+changing the frame rate or input length. Use `--short-n-fft` to select another
+window; it must be shorter than the baseline and at least the hop length.
+
+Both arms receive the exact same training and validation records and preserve
+the model, seeds, schedule, and early stopping. Checkpoints are selected by
+`F-measure_no_offset` (or its configured primary-instrument variant). The
+report pairs that selection metric with onset-only `Onset_F-measure`,
+offset-only `Offset_F-measure`, and joint pitch/onset/offset-aware `F-measure`
+at each arm's selected epoch. It includes per-epoch histories and
+short-minus-baseline deltas in `resolution.json` and `resolution.md`, with
+usual arm artifacts under `baseline/` and `short/`. This experiment does not
+change the default frontend.
+
+For a smaller diagnostic comparison, override the budget:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.resolution \
+  --epochs 8 --train-examples 1024 --validation-examples 128
+```
+
 ## Hyperparameter tuning
 
 The tuning entry point searches the multi-instrument configuration in
@@ -446,6 +478,7 @@ experiments/deep_learning/logmel_cnn/
 ├── frequency.py # mean vs learned frequency-reduction comparison
 ├── factorization.py # joint vs factorized pitch/note-state outputs
 ├── temporal.py  # convolutional vs bidirectional sequence-context comparison
+├── resolution.py # long vs short analysis-window comparison
 ├── scale.py     # fixed-compute data/epoch comparison and scale-up
 ├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point
