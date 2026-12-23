@@ -3,8 +3,9 @@
 The registry in `src/scribr/llm/prompts.py` preserves every scored version.
 Create a new ID for a new change; never edit an old scored template or remove
 a losing version. Each variant below changes one instruction relative to `v0`.
-The complete provider-specific `v0` text matches the earlier implementation
-byte for byte, including Qwen timing instructions.
+For Qwen and Gemini, the complete provider-specific `v0` text matches the
+earlier implementation byte for byte, including Qwen timing instructions.
+OpenAI uses the base instructions without Qwen's timing suffix.
 
 | Version | Change | Hypothesis |
 | --- | --- | --- |
@@ -71,3 +72,32 @@ validation study necessary before attributing a gain to prompt semantics.
 These are actual live scores, not mocked test results, and they are not
 comparable to the earlier test-split Qwen pilot. No final test comparison was
 used to make the decisions above.
+
+## OpenAI provider pilot
+
+On December 23, 2026, a bounded live run evaluated OpenAI `gpt-6.3-astra` on
+the same four selected IDs as the Qwen `v0` comparison above. It used one
+attempt per example, a 90-second timeout, a 15-second minimum interval, the
+8,192-token output budget, leading-silence trimming, and no response cache.
+All four requests completed with valid tables and zero cache hits. The run
+recorded 1,634 provider-reported input tokens and saved predictions, raw
+responses, metrics, and per-example/attempt timing under
+`artifacts/openai-validation/runs/v0/gpt-6.3-astra-v0-20261223/`.
+
+| Provider / model | Prompt text | Pitch/onset F1 | Offset-aware F1 | Failed examples | Total seconds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Qwen / `qwen3.8-omni-flash` | `v0` plus Qwen timing instructions | 0.2692 | 0.2500 | 2 | 238.282 |
+| OpenAI / `gpt-6.3-astra` | `v0` base instructions | 0.3527 | 0.3527 | 0 | 96.435 |
+
+OpenAI used fixed `medium` reasoning, `store: false`, no sampling temperature,
+and a non-streaming Responses request. These descriptive differences are not
+a controlled provider-only comparison: the prompt text and generation settings
+also differ, and four examples do not establish generalization.
+
+The freshly materialized manifest has SHA-256
+`e2e1760a54667f59edc37485312e22f791415903a72658481bae107d4baab593`.
+The historical study records
+`ff3c191bb5d51d3d7b6080a8b7217ebbc6a76e17e73d636584b365617e9f5393`, but its
+generated artifacts are not present in this checkout. Selected IDs
+were verified against the historical record; byte-for-byte WAV equality with
+that older run could not be independently checked.

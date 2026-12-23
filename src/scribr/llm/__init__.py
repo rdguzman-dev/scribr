@@ -1,4 +1,4 @@
-"""LLM-based monophonic transcription using Qwen or Gemini audio input."""
+"""LLM-based monophonic transcription using provider audio input."""
 
 from .transcriber import LLMConfig, LLMTranscriber, LLMTranscriptionError
 

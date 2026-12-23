@@ -1,13 +1,13 @@
-# Qwen and Gemini transcription
+# Qwen, Gemini, and OpenAI transcription
 
 `scribr.llm.LLMTranscriber` implements the unchanged `Transcriber` protocol.
 It receives synthesized mono floating-point audio, sample rate, and tempo.
 `scribr.wav.encode_wav` encodes mono PCM16 WAV bytes in memory; the request
 sends these bytes inline without a temporary file or a Files API upload.
-Qwen is the default provider. Gemini is available only when explicitly
-selected with `--provider gemini` or `LLMConfig(provider="gemini")`. Both
-providers share the same WAV encoder, note-table parser, canonical `Melody`,
-and evaluation metrics.
+Qwen is the default provider. Gemini and OpenAI are available only when
+explicitly selected with `--provider gemini` / `--provider openai` or the
+equivalent `LLMConfig` setting. All providers share the same WAV encoder,
+note-table parser, canonical `Melody`, and evaluation metrics.
 
 ## Setup
 
@@ -59,11 +59,13 @@ Gemini result is never reused for Qwen.
 
 `scribr.llm.prompts` owns the full versioned text, including Qwen's file
 duration and seconds-to-beats examples. There is no provider-specific prompt
-suffix in the transcriber. `v0` preserves each provider's previous prompt
-byte for byte. All versions request quarter-note beats and supply no evaluated
-reference pitches or event times. Both providers now explicitly request
-temperature `0`; the older Qwen pilot omitted temperature and is not a
-controlled baseline for the new experiments.
+suffix in the transcriber. `v0` preserves the previous Qwen and Gemini prompts
+byte for byte; OpenAI uses Gemini's base text without Qwen's timing suffix.
+All versions request quarter-note beats and supply no evaluated reference
+pitches or event times. Qwen and Gemini explicitly request temperature `0`;
+the older Qwen pilot omitted temperature and is not a controlled baseline for
+the new experiments. OpenAI omits sampling temperature and records its fixed
+reasoning setting instead.
 
 `--trim-leading-silence` is optional and off by default. It crops leading
 samples below a small amplitude floor, records their duration, and adds it back to
@@ -101,6 +103,51 @@ total application request budget per clip. Requests use a configurable
 timeout, a minimum interval, and exponential backoff for transient HTTP
 failures. Invalid or incomplete tables also consume this same retry budget.
 Authentication and other permanent HTTP errors fail immediately.
+
+### GPT-6.3 Astra (OpenAI explicit)
+
+Select OpenAI with `--provider openai` or `LLMConfig(provider="openai")`.
+Set `OPENAI_API_KEY` and `LLM_MODEL=gpt-6.3-astra` in the environment, or pass
+`--model gpt-6.3-astra`. The key is read only from `OPENAI_API_KEY`; it never
+falls back to the Qwen or Gemini credentials. The
+[official model catalog](https://platform.openai.com/docs/models/gpt-6.3-astra)
+identifies `gpt-6.3-astra` as supporting audio input and text output. Its
+[audio-understanding guide](https://platform.openai.com/docs/guides/audio-understanding)
+documents inline WAV data and Bearer authentication with `OPENAI_API_KEY`.
+
+The existing `httpx2` dependency sends a non-streaming `POST /v1/responses`
+request. The payload contains `input_text` and an `input_audio` data URL with
+base64-encoded WAV bytes, so no Files API upload or temporary file is used.
+Generation is fixed to reasoning effort `medium`, `store: false`, and no
+sampling temperature. `max_output_tokens` covers both reasoning and visible
+output; it defaults to `8192` and can be bounded explicitly with
+`--max-output-tokens`. OpenAI recommends starting with at least 25,000 tokens
+for reasoning models, but the command below retains `8192` to match the
+selected Qwen validation comparison; changing it is a generation-settings
+change. The shared timeout, retry, and minimum-interval controls apply. The
+shared 10 MiB decoded-WAV guard stays below OpenAI's 50 MiB inline data-URL
+limit. Provider-reported `usage.input_tokens` is saved as prompt usage; it is
+never estimated.
+
+For a four-example validation pilot with at most four API requests:
+
+```bash
+uv run --env-file .env python -m experiments.llm.evaluate \
+  --provider openai --model gpt-6.3-astra --prompt-version v0 \
+  --config experiments/llm/validation_config.json \
+  --max-examples 4 --max-attempts 1 --max-output-tokens 8192 \
+  --trim-leading-silence \
+  --artifacts-dir experiments/llm/artifacts/openai-pilot \
+  --run-name gpt-6.3-astra-v0
+```
+
+Configure the dataset and `SCRIBR_SOUNDFONT` as described above, or pass
+`--soundfont`. Omit `--run-name` for subsequent runs because run directories
+are immutable. Use the same manifest, selected IDs, prompt version,
+preprocessing, quantization, and output budget as the comparison run when
+comparing quality or runtime. The December 2026 four-example live result and
+its comparison limitations are recorded in
+[`PROMPTS.md`](PROMPTS.md#openai-provider-pilot).
 
 ## Audio to melody
 
@@ -182,8 +229,10 @@ By default, successful raw tables are cached under
 `experiments/llm/artifacts/validation/`). `--cache-dir` changes this location;
 `--no-cache` disables reuse and writing. For a custom location outside the
 ignored artifacts tree, use the ignored `.scribr-llm-cache/` directory.
-Cache keys cover encoded audio, tempo/duration prompt, model, prompt version,
-and generation settings. Quantization is local, so both timing modes reuse
+Cache keys cover provider, encoded audio, tempo/duration prompt, model, prompt
+version, and generation settings. OpenAI keys also cover its fixed reasoning
+effort and `store: false`; they do not invent a temperature setting.
+Quantization is local, so both timing modes reuse
 the same raw table without another request. Invalid cache entries are ignored.
 Valid cache hits work without an API key, but still require the same model ID.
 Successful clips are cached immediately. New cache entries also have a small
@@ -244,9 +293,10 @@ hits. The format is owned by `experiments/llm/records.py`:
 
 Gemini usage comes from `usage_metadata.prompt_token_count`; Qwen requests
 `stream_options.include_usage` and reads `usage.prompt_tokens`, including the
-final usage-only stream event. These counts include the provider's audio
-input accounting. If usage is absent, tokens are `null` with a reason, never
-estimated. Example usage sums retries only when every attempt reported usage;
+final usage-only stream event. OpenAI reads `usage.input_tokens` from the
+Responses API. These counts include the provider's audio input accounting. If
+usage is absent, tokens are `null` with a reason, never estimated. Example
+usage sums retries only when every attempt reported usage;
 otherwise the individual known counts remain available in `attempts`.
 
 For cache hits, `attempts` is empty and `api_elapsed_seconds` is zero. Any
@@ -275,9 +325,11 @@ the scored versions. Cache keys include the rendered text, version ID, model,
 audio, and generation settings; versions never share cached answers. Legacy
 integer-version caches are not treated as responses for the new version IDs.
 
-Keep the model, temperature, quantization, preprocessing, retry budget, and
-selected WAVs fixed. Use validation data for all prompt decisions. The control
-measures observed wording sensitivity, not a statistical confidence interval;
+Keep the model, provider generation settings, quantization, preprocessing,
+retry budget, and selected WAVs fixed. This means temperature `0` for Qwen and
+Gemini, and fixed `medium` reasoning with no temperature for OpenAI. Use
+validation data for all prompt decisions. The control measures observed
+wording sensitivity, not a statistical confidence interval;
 even temperature `0` does not guarantee a provider returns identical answers.
 Do not select versions using test scores or supply evaluated reference notes.
 Any future few-shot examples must come from outside the evaluation subset.
@@ -374,7 +426,9 @@ source run.
 ## Offline tests
 
 ```bash
-uv run pytest tests/test_llm_transcriber.py tests/test_qwen_transcriber.py tests/test_llm_experiment.py tests/test_wav_writer.py
+uv run pytest tests/test_llm_transcriber.py tests/test_qwen_transcriber.py \
+  tests/test_openai_transcriber.py tests/test_llm_experiment.py \
+  tests/test_wav_writer.py
 uv run pytest
 ```
 

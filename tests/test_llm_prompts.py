@@ -71,6 +71,18 @@ def test_scored_prompts_keep_their_exact_identity(
     assert ("Timing check:" in prompt) == (provider == "qwen")
 
 
+def test_openai_shares_base_prompt_without_qwen_timing_suffix() -> None:
+    for version in PROMPT_VERSIONS:
+        openai = transcription_prompt(
+            90, 12.75, version=version, provider="openai"
+        )
+        gemini = transcription_prompt(
+            90, 12.75, version=version, provider="gemini"
+        )
+        assert openai == gemini
+        assert "Timing check:" not in openai
+
+
 def test_registry_and_provider_templates_are_immutable() -> None:
     with pytest.raises(TypeError):
         PROMPT_VERSIONS["new"] = PROMPT_VERSIONS["v0"]

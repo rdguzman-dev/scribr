@@ -7,6 +7,7 @@ from pathlib import Path
 
 from scribr.representation import Melody
 
+from .openai import OPENAI_REASONING_EFFORT
 from .record import TranscriptionRecord, is_non_negative_int
 from .table import parse_response
 
@@ -50,6 +51,10 @@ class ResponseCache:
         }
         if self.provider == "qwen":
             request["base_url"] = self.qwen_base_url
+        elif self.provider == "openai":
+            request.pop("temperature")
+            request["reasoning_effort"] = OPENAI_REASONING_EFFORT
+            request["store"] = False
 
         digest = hashlib.sha256(
             json.dumps(request, sort_keys=True).encode()
