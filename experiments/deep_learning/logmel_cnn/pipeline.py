@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from scribr.deep_learning.logmel_cnn import (
+    DEFAULT_TEMPORAL_HIDDEN_SIZE,
     FactorizedPitchSequenceCNN,
     LogMelSpectrogram,
     PitchSequenceCNN,
@@ -39,4 +40,8 @@ def build_model(
         steps=STEPS_PER_MELODY,
         dropout=spec["dropout"],
         frequency_reduction=spec.get("frequency_reduction", "mean"),
+        temporal_context=spec.get("temporal_context", "none"),
+        temporal_hidden_size=spec.get(
+            "temporal_hidden_size", DEFAULT_TEMPORAL_HIDDEN_SIZE
+        ),
     )

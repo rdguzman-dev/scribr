@@ -14,6 +14,7 @@ from .features import (
 from .model import (
     DEFAULT_CHANNELS,
     DEFAULT_DROPOUT,
+    DEFAULT_TEMPORAL_HIDDEN_SIZE,
     FactorizedPitchSequenceCNN,
     PitchSequenceCNN,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "DEFAULT_N_FFT",
     "DEFAULT_N_MELS",
     "DEFAULT_SAMPLE_RATE",
+    "DEFAULT_TEMPORAL_HIDDEN_SIZE",
     "DEFAULT_TOP_DB",
     "FactorizedPitchSequenceCNN",
     "LogMelSpectrogram",
