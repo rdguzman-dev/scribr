@@ -1,4 +1,4 @@
-"""Qwen and Gemini audio transcription with bounded requests and caching."""
+"""Audio transcription with bounded provider requests and caching."""
 
 import math
 import os
@@ -19,12 +19,15 @@ from scribr.transcription import validate_transcription_inputs
 from scribr.wav import encode_wav
 
 from .cache import ResponseCache
+from .openai import OpenAIAPIError
+from .openai import generate_note_table as generate_openai_note_table
 from .prompts import (
     DEFAULT_PROMPT_VERSION,
     get_prompt_version,
     transcription_prompt,
 )
-from .qwen import QwenAPIError, generate_note_table
+from .qwen import QwenAPIError
+from .qwen import generate_note_table as generate_qwen_note_table
 from .record import RequestRecord, TranscriptionRecord
 from .table import parse_response
 
@@ -52,7 +55,7 @@ class LLMConfig:
         min_interval_seconds: Minimum interval between API request starts.
         retry_delay_seconds: Initial exponential backoff, capped at 60 s.
         max_output_tokens: Output budget; truncated responses are rejected.
-        provider: `qwen` or `gemini`; defaults to Qwen.
+        provider: `qwen`, `gemini`, or `openai`; defaults to Qwen.
         qwen_base_url: Regional Qwen endpoint, defaulting to `QWEN_BASE_URL`.
         trim_leading_silence: Crop leading samples below `silence_threshold`,
             then restore their duration in the returned note times.
@@ -76,8 +79,8 @@ class LLMConfig:
 
     def __post_init__(self) -> None:
         get_prompt_version(self.prompt_version)
-        if self.provider not in ("gemini", "qwen"):
-            raise ValueError("provider must be gemini or qwen")
+        if self.provider not in ("gemini", "openai", "qwen"):
+            raise ValueError("provider must be gemini, openai, or qwen")
 
         if self.provider == "qwen":
             base_url = self.qwen_base_url or os.getenv("QWEN_BASE_URL")
@@ -126,6 +129,8 @@ class LLMConfig:
             raise ValueError("Qwen model IDs require provider='qwen'")
         if model and model.startswith("gemini") and self.provider != "gemini":
             raise ValueError("Gemini model IDs require provider='gemini'")
+        if model and model.startswith("gpt-") and self.provider != "openai":
+            raise ValueError("OpenAI model IDs require provider='openai'")
 
         if not isinstance(self.quantize, bool):
             raise ValueError("quantize must be a boolean")
@@ -162,9 +167,9 @@ class LLMTranscriber:
     """Implement `Transcriber` using inline WAV audio and LLM note tables.
 
     Qwen is the default provider and uses `QWEN_API_KEY` with `QWEN_BASE_URL`.
-    Gemini is available when explicitly selected and reads `LLM_API_KEY`,
-    falling back to `GEMINI_API_KEY`. Silence and valid cached responses need
-    no credentials. Failures raise an error and leave diagnostics in
+    Gemini reads `LLM_API_KEY`, falling back to `GEMINI_API_KEY`. OpenAI uses
+    `OPENAI_API_KEY` with the Responses API. Silence and valid cached responses
+    need no credentials. Failures raise an error and leave diagnostics in
     `last_record`; the evaluation harness decides how to score them.
     """
 
@@ -289,7 +294,11 @@ class LLMTranscriber:
             return melody
 
         client = self._get_client()
-        provider_name = "Qwen" if self.config.provider == "qwen" else "Gemini"
+        provider_name = {
+            "gemini": "Gemini",
+            "openai": "OpenAI",
+            "qwen": "Qwen",
+        }[self.config.provider]
         repair = ""
         for attempt in range(self.config.max_attempts):
             self._wait_for_rate_limit()
@@ -308,7 +317,7 @@ class LLMTranscriber:
                     quantize=self.config.quantize,
                     time_origin_beats=time_origin,
                 )
-            except (errors.APIError, QwenAPIError) as error:
+            except (errors.APIError, OpenAIAPIError, QwenAPIError) as error:
                 # Provider payloads can contain request data; omit them.
                 request.invalid_reason = (
                     f"{provider_name} request failed (HTTP {error.code})"
@@ -413,7 +422,7 @@ class LLMTranscriber:
     ) -> str:
         """Run one provider attempt and return its response text."""
         if self.config.provider == "qwen":
-            text = generate_note_table(
+            text = generate_qwen_note_table(
                 cast(httpx2.Client, client),
                 model,
                 prompt,
@@ -423,6 +432,16 @@ class LLMTranscriber:
                 record=record,
             )
             return text
+
+        if self.config.provider == "openai":
+            return generate_openai_note_table(
+                cast(httpx2.Client, client),
+                model,
+                prompt,
+                wav,
+                max_output_tokens=self.config.max_output_tokens,
+                record=record,
+            )
 
         response = cast(genai.Client, client).models.generate_content(
             model=model,
@@ -468,6 +487,21 @@ class LLMTranscriber:
 
                 self._client = httpx2.Client(
                     base_url=self.config.qwen_base_url,
+                    headers={"Authorization": f"Bearer {api_key}"},
+                    timeout=self.config.timeout_seconds,
+                    follow_redirects=False,
+                )
+                self._owns_client = True
+                return self._client
+
+            if self.config.provider == "openai":
+                api_key = os.getenv("OPENAI_API_KEY")
+                if not api_key or not api_key.strip():
+                    raise ValueError(
+                        "set OPENAI_API_KEY before making uncached OpenAI requests"
+                    )
+                self._client = httpx2.Client(
+                    base_url="https://api.openai.com/v1/",
                     headers={"Authorization": f"Bearer {api_key}"},
                     timeout=self.config.timeout_seconds,
                     follow_redirects=False,

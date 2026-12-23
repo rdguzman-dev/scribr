@@ -295,6 +295,102 @@ def test_default_cli_records_qwen_provider_and_endpoint(
     assert records["summary"]["new_prompt_tokens"] == 123
 
 
+def test_openai_cli_saves_bounded_run_records_and_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    manifest = _manifest(source, 2)
+    received: list[httpx2.Request] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        received.append(request)
+        return httpx2.Response(
+            200,
+            json={
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {"type": "output_text", "text": "A4, 0, 1"}
+                        ],
+                    }
+                ],
+                "usage": {"input_tokens": 123},
+            },
+        )
+
+    client = httpx2.Client(
+        base_url="https://api.openai.com/v1/",
+        transport=httpx2.MockTransport(respond),
+    )
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-openai-key")
+    monkeypatch.setattr(
+        implementation.httpx2, "Client", MagicMock(return_value=client)
+    )
+    _run(
+        monkeypatch,
+        source,
+        output,
+        "--model",
+        "gpt-6.3-astra",
+        "--max-attempts",
+        "1",
+        "--max-output-tokens",
+        "1234",
+        "--no-cache",
+        "--run-name",
+        "astra",
+        provider="openai",
+    )
+
+    run = output / "runs" / "v0" / "astra"
+    report = json.loads((run / "report.json").read_text())
+    records = json.loads((run / "responses.json").read_text())
+    assert report["experiment"] == "llm_openai"
+    assert report["metadata"]["num_examples"] == 2
+    assert report["overall"]["F-measure_no_offset"] == 1
+    assert report["llm"]["selected_ids"] == [
+        example.id for example in manifest.examples
+    ]
+    assert report["llm"]["api_calls"] == 2
+    assert report["parameters"]["max_output_tokens"] == 1234
+    assert records["setup"] == report["setup"]
+    assert records["setup"]["provider"] == "openai"
+    assert records["setup"]["model"] == "gpt-6.3-astra"
+    assert records["setup"]["prompt_version"] == "v0"
+    assert records["setup"]["generation_options"] == {
+        "max_output_tokens": 1234,
+        "temperature": None,
+        "response_mime_type": None,
+        "stream": False,
+        "reasoning_effort": "medium",
+        "store": False,
+    }
+    assert [entry["id"] for entry in records["examples"]] == [
+        example.id for example in manifest.examples
+    ]
+    for entry in records["examples"]:
+        assert entry["raw_response"] == "A4, 0, 1"
+        assert entry["status"] == "valid"
+        assert entry["prompt_tokens"] == 123
+        assert entry["elapsed_seconds"] >= 0
+        assert entry["api_elapsed_seconds"] >= 0
+        assert len(entry["attempts"]) == 1
+    assert records["summary"]["total_elapsed_seconds"] >= 0
+    assert records["summary"]["api_elapsed_seconds"] >= 0
+    assert len(list((run / "predictions").glob("*.txt"))) == 2
+    assert (run / "report.md").is_file()
+    assert "offline-openai-key" not in (run / "report.json").read_text()
+    assert "offline-openai-key" not in (run / "responses.json").read_text()
+    assert len(received) == 2
+    assert all(request.url.path == "/v1/responses" for request in received)
+    assert all(
+        json.loads(request.content)["reasoning"] == {"effort": "medium"}
+        for request in received
+    )
+
+
 @pytest.mark.parametrize("limit", ["0", "-1"])
 def test_nonpositive_limit_is_rejected(
     limit: str, monkeypatch: pytest.MonkeyPatch

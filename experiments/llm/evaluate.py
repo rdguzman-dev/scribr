@@ -17,6 +17,7 @@ from experiments.common.report import write_report
 from experiments.common.spec import ExperimentSpec
 from experiments.common.transcription import load_recordings
 from scribr.llm import LLMConfig, LLMTranscriber
+from scribr.llm.openai import OPENAI_REASONING_EFFORT
 from scribr.llm.prompts import DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
 from scribr.representation import melody_to_text
 
@@ -51,6 +52,23 @@ def _run_directory(root: Path, version: str, name: str | None) -> Path:
     return directory
 
 
+def _generation_options(config: LLMConfig) -> dict[str, object]:
+    options: dict[str, object] = {
+        "max_output_tokens": config.max_output_tokens,
+        "temperature": None if config.provider == "openai" else 0,
+        "response_mime_type": (
+            "text/plain" if config.provider == "gemini" else None
+        ),
+        "stream": config.provider == "qwen",
+    }
+    if config.provider == "openai":
+        options.update(
+            reasoning_effort=OPENAI_REASONING_EFFORT,
+            store=False,
+        )
+    return options
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
@@ -75,13 +93,14 @@ def main() -> None:
         "--model", help="override LLM_MODEL or SCRIBR_LLM_MODEL"
     )
     parser.add_argument(
-        "--provider", choices=("gemini", "qwen"), default="qwen"
+        "--provider", choices=("gemini", "openai", "qwen"), default="qwen"
     )
     parser.add_argument("--base-url", help="override QWEN_BASE_URL")
     parser.add_argument("--unquantized", action="store_true")
     parser.add_argument("--trim-leading-silence", action="store_true")
     parser.add_argument("--silence-threshold", type=float, default=2 / 32768)
     parser.add_argument("--max-attempts", type=_positive_int, default=3)
+    parser.add_argument("--max-output-tokens", type=_positive_int, default=8192)
     parser.add_argument("--timeout-seconds", type=float, default=60.0)
     parser.add_argument("--min-interval-seconds", type=float, default=1.0)
     parser.add_argument("--cache-dir", type=Path)
@@ -98,6 +117,7 @@ def main() -> None:
         max_attempts=args.max_attempts,
         timeout_seconds=args.timeout_seconds,
         min_interval_seconds=args.min_interval_seconds,
+        max_output_tokens=args.max_output_tokens,
         prompt_version=args.prompt_version,
     )
     if not config.model:
@@ -153,14 +173,7 @@ def main() -> None:
         {
             "provider": config.provider,
             "model": config.model,
-            "generation_options": {
-                "max_output_tokens": config.max_output_tokens,
-                "temperature": 0,
-                "response_mime_type": (
-                    "text/plain" if config.provider == "gemini" else None
-                ),
-                "stream": config.provider == "qwen",
-            },
+            "generation_options": _generation_options(config),
             "parameters": asdict(config),
             "prompt_version": config.prompt_version,
             "prediction_time_unit": "quarter_note_beats",
