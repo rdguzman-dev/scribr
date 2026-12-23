@@ -3,7 +3,8 @@
 The input is a log-mel spectrogram. The joint model produces one 90-class
 logit vector per dataset step; the factorized model separates 88-class
 pitch identity from three-class note state. Both share the same small
-convolutional trunk, frequency pooling, and temporal convolution.
+convolutional trunk, frequency pooling, temporal convolution, and optional
+bidirectional sequence context.
 """
 
 from collections.abc import Sequence
@@ -22,6 +23,7 @@ from .features import DEFAULT_N_MELS
 
 DEFAULT_CHANNELS = (32, 64, 128, 256)
 DEFAULT_DROPOUT = 0.1
+DEFAULT_TEMPORAL_HIDDEN_SIZE = 128
 
 
 class _PitchSequenceTrunk(nn.Module):
@@ -34,6 +36,8 @@ class _PitchSequenceTrunk(nn.Module):
         channels: Sequence[int],
         steps: int,
         frequency_reduction: str,
+        temporal_context: str = "none",
+        temporal_hidden_size: int = DEFAULT_TEMPORAL_HIDDEN_SIZE,
     ) -> None:
         super().__init__()
 
@@ -54,6 +58,12 @@ class _PitchSequenceTrunk(nn.Module):
         if frequency_reduction not in {"mean", "learned"}:
             raise ValueError("frequency_reduction must be 'mean' or 'learned'")
 
+        if temporal_context not in {"none", "bigru"}:
+            raise ValueError("temporal_context must be 'none' or 'bigru'")
+
+        if temporal_hidden_size < 1:
+            raise ValueError("temporal_hidden_size must be positive")
+
         blocks: list[nn.Module] = []
         in_channels = 1
 
@@ -68,10 +78,27 @@ class _PitchSequenceTrunk(nn.Module):
         self.steps = int(steps)
         self.channels = channels
         self.frequency_reduction = frequency_reduction
+        self.temporal_context = temporal_context
+        self.temporal_hidden_size = int(temporal_hidden_size)
         self.blocks = nn.Sequential(*blocks)
         self.temporal = nn.Sequential(
             nn.Conv1d(channels[-1], channels[-1], kernel_size=5, padding=2),
             nn.ReLU(),
+        )
+        self.temporal_sequence = (
+            nn.GRU(
+                input_size=channels[-1],
+                hidden_size=temporal_hidden_size,
+                batch_first=True,
+                bidirectional=True,
+            )
+            if temporal_context == "bigru"
+            else None
+        )
+        self.output_channels = (
+            2 * temporal_hidden_size
+            if temporal_context == "bigru"
+            else channels[-1]
         )
 
     def _init_frequency_attention(self) -> None:
@@ -108,7 +135,11 @@ class _PitchSequenceTrunk(nn.Module):
             align_corners=False,
         )
 
-        return hidden.transpose(1, 2)
+        hidden = hidden.transpose(1, 2)
+        if self.temporal_sequence is not None:
+            hidden, _ = self.temporal_sequence(hidden)
+
+        return hidden
 
 
 class PitchSequenceCNN(_PitchSequenceTrunk):
@@ -123,6 +154,9 @@ class PitchSequenceCNN(_PitchSequenceTrunk):
         dropout: Dropout probability before the classifier.
         frequency_reduction: `mean` for uniform frequency pooling or
             `learned` for content-dependent frequency attention.
+        temporal_context: `none` to keep the convolutional baseline or
+            `bigru` to add a one-layer bidirectional GRU over step features.
+        temporal_hidden_size: Hidden size per GRU direction.
 
     Raises:
         ValueError: If `channels` is empty or a validation constraint
@@ -138,6 +172,8 @@ class PitchSequenceCNN(_PitchSequenceTrunk):
         num_classes: int = NUM_CLASSES,
         dropout: float = DEFAULT_DROPOUT,
         frequency_reduction: str = "mean",
+        temporal_context: str = "none",
+        temporal_hidden_size: int = DEFAULT_TEMPORAL_HIDDEN_SIZE,
     ) -> None:
         if num_classes < 1:
             raise ValueError("num_classes must be at least 1")
@@ -150,10 +186,12 @@ class PitchSequenceCNN(_PitchSequenceTrunk):
             channels=channels,
             steps=steps,
             frequency_reduction=frequency_reduction,
+            temporal_context=temporal_context,
+            temporal_hidden_size=temporal_hidden_size,
         )
         self.classifier = nn.Sequential(
             nn.Dropout(dropout),
-            nn.Linear(self.channels[-1], num_classes),
+            nn.Linear(self.output_channels, num_classes),
         )
         # Keep classifier initialization ahead of attention initialization
         # so mean and learned pooling start from identical classifier weights.
@@ -182,6 +220,9 @@ class FactorizedPitchSequenceCNN(_PitchSequenceTrunk):
         dropout: Dropout probability before each classifier.
         frequency_reduction: `mean` for uniform frequency pooling or
             `learned` for content-dependent frequency attention.
+        temporal_context: `none` to keep the convolutional baseline or
+            `bigru` to add a one-layer bidirectional GRU over step features.
+        temporal_hidden_size: Hidden size per GRU direction.
 
     Raises:
         ValueError: If a validation constraint is violated.
@@ -195,6 +236,8 @@ class FactorizedPitchSequenceCNN(_PitchSequenceTrunk):
         steps: int = STEPS_PER_MELODY,
         dropout: float = DEFAULT_DROPOUT,
         frequency_reduction: str = "mean",
+        temporal_context: str = "none",
+        temporal_hidden_size: int = DEFAULT_TEMPORAL_HIDDEN_SIZE,
     ) -> None:
         if not 0.0 <= dropout < 1.0:
             raise ValueError("dropout must be in [0, 1)")
@@ -204,14 +247,16 @@ class FactorizedPitchSequenceCNN(_PitchSequenceTrunk):
             channels=channels,
             steps=steps,
             frequency_reduction=frequency_reduction,
+            temporal_context=temporal_context,
+            temporal_hidden_size=temporal_hidden_size,
         )
         self.pitch_classifier = nn.Sequential(
             nn.Dropout(dropout),
-            nn.Linear(self.channels[-1], NUM_PITCH_CLASSES),
+            nn.Linear(self.output_channels, NUM_PITCH_CLASSES),
         )
         self.state_classifier = nn.Sequential(
             nn.Dropout(dropout),
-            nn.Linear(self.channels[-1], NUM_STATE_CLASSES),
+            nn.Linear(self.output_channels, NUM_STATE_CLASSES),
         )
         self._init_frequency_attention()
 

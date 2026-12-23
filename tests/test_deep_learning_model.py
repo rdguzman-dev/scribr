@@ -55,6 +55,18 @@ def test_forward_shape_from_four_dimensional_input() -> None:
     assert logits.shape == (2, 8, NUM_CLASSES)
 
 
+def test_default_temporal_context_preserves_the_baseline() -> None:
+    model = tiny_model()
+
+    assert model.temporal_context == "none"
+    assert model.temporal_sequence is None
+    assert model.output_channels == model.channels[-1]
+    assert not any(
+        name.startswith("temporal_sequence.")
+        for name in model.state_dict()
+    )
+
+
 @pytest.mark.parametrize("frequency_reduction", ["mean", "learned"])
 def test_gradients_reach_every_parameter(
     frequency_reduction: str,
@@ -93,6 +105,32 @@ def test_factorized_forward_shapes() -> None:
     assert logits.state.shape == (2, 8, NUM_STATE_CLASSES)
 
 
+def test_bigru_forward_shapes() -> None:
+    model = tiny_model(temporal_context="bigru", temporal_hidden_size=3)
+
+    logits = model(torch.randn(2, 16, 40))
+
+    assert logits.shape == (2, 8, NUM_CLASSES)
+    assert model.temporal_sequence is not None
+    assert model.temporal_sequence.bidirectional
+    assert model.temporal_sequence.hidden_size == 3
+    assert model.classifier[-1].in_features == 6
+
+
+def test_factorized_bigru_forward_shapes() -> None:
+    model = tiny_factorized_model(
+        temporal_context="bigru",
+        temporal_hidden_size=3,
+    )
+
+    logits = model(torch.randn(2, 1, 16, 40))
+
+    assert logits.pitch.shape == (2, 8, NUM_PITCH_CLASSES)
+    assert logits.state.shape == (2, 8, NUM_STATE_CLASSES)
+    assert model.pitch_classifier[-1].in_features == 6
+    assert model.state_classifier[-1].in_features == 6
+
+
 @pytest.mark.parametrize("frequency_reduction", ["mean", "learned"])
 def test_factorized_gradients_reach_every_parameter(
     frequency_reduction: str,
@@ -101,6 +139,15 @@ def test_factorized_gradients_reach_every_parameter(
     logits = model(torch.randn(2, 16, 40))
 
     (logits.pitch.square().mean() + logits.state.square().mean()).backward()
+
+    for name, parameter in model.named_parameters():
+        assert parameter.grad is not None, name
+
+
+def test_bigru_gradients_reach_every_parameter() -> None:
+    model = tiny_model(temporal_context="bigru", temporal_hidden_size=3)
+
+    model(torch.randn(2, 16, 40)).square().mean().backward()
 
     for name, parameter in model.named_parameters():
         assert parameter.grad is not None, name
@@ -123,6 +170,8 @@ def test_steps_can_differ_from_the_input_length() -> None:
         {"dropout": 1.0},
         {"dropout": -0.1},
         {"frequency_reduction": "max"},
+        {"temporal_context": "gru"},
+        {"temporal_hidden_size": 0},
     ],
 )
 def test_invalid_model_parameters_raise(overrides: dict) -> None:

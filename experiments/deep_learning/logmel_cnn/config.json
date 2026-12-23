@@ -44,7 +44,9 @@
   "model": {
     "channels": [32, 64, 128, 256],
     "dropout": 0.1,
-    "frequency_reduction": "mean"
+    "frequency_reduction": "mean",
+    "temporal_context": "none",
+    "temporal_hidden_size": 128
   },
   "optimization": {
     "seed": 42,

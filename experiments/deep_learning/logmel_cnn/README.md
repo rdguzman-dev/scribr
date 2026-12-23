@@ -4,7 +4,9 @@ The first deep learning experiment. A small CNN reads log-mel
 spectrograms of synthesized monophonic audio. Its default joint head
 predicts one class per dataset step: a MIDI pitch, `HOLD`, or `NOTE_OFF`.
 An experimental factorized head separates pitch identity from note state.
-Both decode with `decode_pitch_sequence` and score with the shared
+An optional one-layer bidirectional GRU adds context across the 64-step
+features; the default `none` setting retains the convolutional baseline.
+All variants decode with `decode_pitch_sequence` and score with the shared
 `mir_eval` batch scorer, so results are comparable to the human baseline.
 
 Training assigns `training_instruments` to examples round-robin, so the
@@ -245,6 +247,40 @@ Set `model.output_encoding` to `factorized` in a training config to use the
 new heads outside the comparison. Omitting the field retains `joint`, so older
 checkpoints keep their original architecture and state dictionaries.
 
+## Temporal-context comparison
+
+Compare the convolutional baseline with bidirectional sequence modeling:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.temporal
+```
+
+The `none` arm retains the short temporal convolution and per-step argmax
+decoding. The `bigru` arm adds a one-layer bidirectional GRU after features
+are resampled onto the 64-step target grid and before the joint or factorized
+classifier. `model.temporal_hidden_size` sets the hidden size per direction
+and defaults to 128.
+
+Both arms receive the exact same training and validation records and preserve
+the output encoding, seeds, schedule, and early stopping. Checkpoints are
+selected by `F-measure_no_offset` (or its configured primary-instrument
+variant), as in the other comparisons. The report pairs that selection metric
+with onset-only `Onset_F-measure`, offset-only `Offset_F-measure`, and joint
+pitch/onset/offset-aware `F-measure` at each arm's selected epoch. It includes
+per-epoch histories and BiGRU-minus-baseline deltas in `temporal.json` and
+`temporal.md`, with usual arm artifacts under `none/` and `bigru/`.
+
+For a smaller diagnostic comparison, override the budget:
+
+```bash
+uv run python -m experiments.deep_learning.logmel_cnn.temporal \
+  --epochs 8 --train-examples 1024 --validation-examples 128
+```
+
+Set `model.temporal_context` to `bigru` in a training config to use recurrence
+outside the comparison. Omitting the field retains `none`, so older
+checkpoints keep their original architecture and state dictionaries.
+
 ## Hyperparameter tuning
 
 The tuning entry point searches the multi-instrument configuration in
@@ -409,6 +445,7 @@ experiments/deep_learning/logmel_cnn/
 ├── ablation.py  # old vs tempered class weights
 ├── frequency.py # mean vs learned frequency-reduction comparison
 ├── factorization.py # joint vs factorized pitch/note-state outputs
+├── temporal.py  # convolutional vs bidirectional sequence-context comparison
 ├── scale.py     # fixed-compute data/epoch comparison and scale-up
 ├── tune.py      # two-stage hyperparameter search and final run
 ├── evaluate.py  # checkpoint scoring entry point

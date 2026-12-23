@@ -11,6 +11,7 @@ from experiments.deep_learning.logmel_cnn.pipeline import (
 )
 from scribr.deep_learning.logmel_cnn import (
     DEFAULT_NUM_FRAMES,
+    DEFAULT_TEMPORAL_HIDDEN_SIZE,
     FactorizedPitchSequenceCNN,
     LogMelSpectrogram,
     PitchSequenceCNN,
@@ -55,6 +56,9 @@ def test_committed_config_builds_features_and_model() -> None:
     assert isinstance(model, PitchSequenceCNN)
     assert model.channels == tuple(config.model["channels"])
     assert model.frequency_reduction == "mean"
+    assert model.temporal_context == "none"
+    assert model.temporal_hidden_size == DEFAULT_TEMPORAL_HIDDEN_SIZE
+    assert model.temporal_sequence is None
 
 
 def test_model_builder_supports_factorized_output() -> None:
@@ -67,6 +71,44 @@ def test_model_builder_supports_factorized_output() -> None:
     assert isinstance(model, FactorizedPitchSequenceCNN)
     assert model.pitch_classifier[-1].out_features == 88
     assert model.state_classifier[-1].out_features == 3
+
+
+def test_model_builder_supports_bigru_for_both_output_encodings() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+    spec = {
+        **config.model,
+        "temporal_context": "bigru",
+        "temporal_hidden_size": 7,
+    }
+
+    joint = build_model(spec, config.features)
+    factorized = build_model(
+        {**spec, "output_encoding": "factorized"},
+        config.features,
+    )
+
+    assert isinstance(joint, PitchSequenceCNN)
+    assert joint.temporal_sequence is not None
+    assert joint.temporal_sequence.bidirectional
+    assert joint.temporal_sequence.hidden_size == 7
+    assert isinstance(factorized, FactorizedPitchSequenceCNN)
+    assert factorized.temporal_sequence is not None
+    assert factorized.temporal_sequence.hidden_size == 7
+
+
+def test_model_builder_defaults_legacy_configs_to_no_recurrence() -> None:
+    config = TrainingConfig.load(CONFIG_PATH)
+    model_spec = {
+        key: value
+        for key, value in config.model.items()
+        if key not in {"temporal_context", "temporal_hidden_size"}
+    }
+
+    model = build_model(model_spec, config.features)
+
+    assert model.temporal_context == "none"
+    assert model.temporal_hidden_size == DEFAULT_TEMPORAL_HIDDEN_SIZE
+    assert model.temporal_sequence is None
 
 
 def test_model_builder_rejects_unknown_output_encoding() -> None:
