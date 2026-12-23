@@ -4,18 +4,15 @@ Scribr is an ML research project exploring different approaches to automatic
 music transcription (AMT) for synthetic monophonic audio. In particular, we
 analyze the following four approaches:
 
-1. An algorithmic signal processing approach using pYIN and librosa.
+1. An algorithmic signal processing approach using pYIN and an RMS gate.
 2. A supervised deep learning approach using a log-mel CNN.
-3. An LLM-based approach using Qwen 3.8-Omni-Flash.
+3. An LLM-based approach using GPT-6.3 Astra.
 4. A human baseline done via manual transcription.
 
 The goal of each approach is to take in a short, synthetic, quantized,
 monophonic, solo-instrumental audio waveform and reconstruct its underlying
 melody as a symbolic sequence of musical notes, identifying each note's pitch,
 onset (start), and offset (end).
-
-For a more detailed breakdown of our methodology, experiments, and results,
-see our [research poster](./assets/research-poster.jpg).
 
 ## Example
 
@@ -44,16 +41,7 @@ The results for each approach are summarized in the following figure:
 
 ![Results Figure](./assets/results-figure.jpg)
 
-As we can see, none of the computational approaches were able to surpass the
-human baseline on either the primary or secondary metric. The algorithmic
-approach came remarkably close on `F-measure_no_offset`, but it still fell
-several points short. The deep learning approach performed modestly on
-`F-measure_no_offset`, but did quite poorly on offset-aware `F-measure`. This
-partially stems from lack of time and computational resources, as the model was
-still improving (albeit slowly) at the end of its training, but we had to cut it
-off at epoch 30 and evaluate it with its best performing weights up until that
-point. The LLM-based approach did very poorly across both metrics, barely
-scoring a few points and sitting firmly in last place.
+As we can see, the log-mel CNN performed the best, achieving near-perfect results and being the only computational approach to surpass the human baseline. The pYIN and RMS gate did quite well on `F-measure_no_offset`, falling within a few percentage points of the human baseline, but fell noticeably short on offset-aware `F-measure`. GPT-6.3 Astra did very poorly overall, sitting firmly in last place.
 
 ### Inference Times
 
@@ -61,25 +49,11 @@ The inference times for each approach are summarized in the following figure:
 
 ![Inference time figure](./assets/inference-time-figure.jpg)
 
-Although the human baseline had the best evaluation scores, it came at the cost
-of transcription time. Compared to the fastest computational approach, the human
-transcriber was over 10,000 times slower on average. Remarkably, the deep
-learning approach turned out to be the fastest of the three computational
-approaches, being (on average) over 7 times faster than the algorithmic approach
-and over 500 times faster than the LLM approach.
+As we can see, the log-mel CNN had the fastest average inference time, achieving sub-40-millisecond inference. The pYIN and RMS gate came in second place, being (on average) over 7x slower than the log-mel CNN. GPT-6.3 Astra came in third place, being (on average) roughly 740x slower than the log-mel CNN. The human baseline came in last place, being roughly 26,880x slower than the log-mel CNN.  
 
-### Key Takeaways
+### Key Takeaway
 
-1. The algorithmic signal processing approach remains the only competitive
-   computational approach, landing within a few points of the human baseline
-   when it came to `F-measure_no_offset`.
-2. The deep learning approach showed potential, but its performance remained
-   below that of the algorithmic approach. Further experimentation with training
-   duration, dataset size, and model architecture would help determine whether
-   it can become competitive.
-3. Humans remain far ahead when it comes to offset-aware `F-measure`, indicating
-   a significant gap in the offset detection and note segmentation capabilities
-   of our computational approaches.
+The log-mel CNN is by far the best computational approach to AMT for synthetic monophonic audio, achieving near-perfect results across both the primary and secondary metric, with inference speeds of around 35 ms.
 
 ## Methodology
 
@@ -121,19 +95,14 @@ Optuna, improving validation `F-measure_no_offset` by 7.4 percentage points.
 Our supervised deep learning approach uses a CNN that takes in a log-mel
 spectrogram and predicts a sequence of tokens: One of 88 MIDI pitches, or the
 special `HOLD` and `NOTE_OFF` tokens. Additionally, we tempered the class
-weights to prevent the model from collapsing onto the majority classes, and ran
-a two-stage hyperparameter search that improved validation `F-measure_no_offset`
-by 1.7 percentage points.
+weights to discourage the model from collapsing onto the majority classes.
 
 ### LLM
 
-Our LLM-based approach uses zero-shot prompting with Qwen3.8-Omni-Flash. We send
+Our LLM-based approach uses zero-shot prompting with GPT-6.3 Astra. We send
 it the audio clip's WAV bytes along with a prompt specifying the tempo,
 duration, and notation rules, and receive a CSV-like table of pitch, onset, and
-offset in quarter-note beats. We also explored a few prompt optimizations, but
-found that the model's performance was overly sensitive to neutral wording
-changes, so we kept the original prompt as-is to avoid additional noise in the
-evaluations.
+offset in quarter-note beats.
 
 ## Limitations
 
@@ -145,8 +114,7 @@ A few notable limitations of this project include:
    often has multiple overlapping instruments.
 2. The human evaluation subset only included 20 melodies and one transcriber,
    limiting the generalizability of the comparison.
-3. The CNN's training was terminated before convergence, potentially limiting
-   its achievable performance.
+3. The approaches were not optimized to the same degree. The algorithmic and CNN approaches underwent considerable parameter and architecture tuning, while the LLM approach was evaluated using zero-shot prompting with limited prompt exploration. The comparison therefore reflects our specific implementations and tuning budgets, not the inherent ceiling of each approach.
 
 ## Future Work
 
@@ -159,9 +127,7 @@ Some notable areas this project could be expanded upon in future work include:
 2. Improving the note segmentation capabilities of the algorithmic approach.
    This was the largest weak point that held this approach back and prevented it
    from surpassing the human baseline.
-3. Investing more computational resources into the deep learning approach. This
-   would allow for a more transparent evaluation to determine whether this
-   approach is actually competitive.
+3. Expanding the log-mel CNN approach to support monophonic audio clips of arbitrary length. This would make it a more useful—albeit still very niche—tool for transcribing real-world examples.
 
 ## License
 
