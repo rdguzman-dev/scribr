@@ -86,7 +86,7 @@ for matching pitch by ear, and a timing ruler for estimating onsets and offsets.
 ### Algorithmic
 
 Our algorithmic signal processing approach uses pYIN for pitch estimation and
-`librosa.onset.onset_detect` for onset detection, deriving offsets separately
+[`librosa.onset.onset_detect`](https://librosa.org/doc/0.11.0/generated/librosa.onset.onset_detect.html) for onset detection, deriving offsets separately
 using an RMS gate. We also ran a two-stage algorithmic parameter search using
 Optuna, improving validation `F-measure_no_offset` by 7.4 percentage points.
 
