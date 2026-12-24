@@ -238,8 +238,20 @@ dataset authors are preserved on `MelodyExample.attributes`.
 
 `MelodyDataset` subclasses `torch.utils.data.IterableDataset`, so a
 `DataLoader` can wrap it. Workers split the shard files round-robin and no
-record is read twice. The split is never materialized: there is no index, no
-manifest, and no `len()`, because counting records would require a full scan.
+record is read twice. The split is never materialized: there is no index and
+no `len()`, because counting records would require a full scan.
+
+To build the versioned metadata/reference manifest for the official test split,
+run the asset-building command. It streams records in existing order, assigns
+stable IDs `00000`–`22059`, validates counts, attributes, four-bar boundaries,
+non-empty references, and (when a SoundFont is configured) silent reference
+synthesis, and writes deterministic JSON:
+
+```bash
+uv run python scripts/build_test_manifest.py \
+  --output outputs/manifests/dataset.json \
+  --soundfont GeneralUser-GS.sf2
+```
 
 #### Reproducible subsets
 
