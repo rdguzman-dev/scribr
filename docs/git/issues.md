@@ -1,8 +1,7 @@
 # Issues
 
 Create GitHub Issues with `gh issue create`. Every issue carries one type
-label, one priority label, and `👀 Needs Review` unless the maintainer has
-already triaged it.
+label and one priority label.
 
 ## Type
 
@@ -40,6 +39,5 @@ gh issue create \
   --title "Raise a clear error for a missing split" \
   --label "🐛 bug" \
   --label "🟡 Mid Priority" \
-  --label "👀 Needs Review" \
   --body "`load_dataset` raises a bare `AssertionError` when a split is missing, which hides the split name. Raise `ValueError` with the split in the message so callers can tell which input was wrong."
 ```
