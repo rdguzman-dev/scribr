@@ -33,7 +33,8 @@ detailed monthly CAD and offline asset-build estimate is in
 | Frontend stack | Next.js static export, TypeScript, Tailwind CSS, no component library; TanStack Table + Virtual for the browser; `wavesurfer.js` for waveform/audio playback | Decided | Components can be replaced independently |
 | Notation rendering | Server-side MusicXML generation reusing the existing builder, engraved to SVG with Verovio | Decided | Renderer can be swapped if notation requirements change |
 | Spectrogram rendering | Static PNG generated offline from the existing librosa + matplotlib stack; no frontend plotting library | Decided | Image format can change with a manifest version change |
-| Reference-asset storage | Versioned immutable S3 prefixes; shared ground-truth scores are content-addressed; local filesystem mirrors the layout | Decided | Versioned keys make future layout changes safe |
+| Reference-asset storage | Versioned immutable S3 prefixes; shared ground-truth scores are content-addressed | Decided | Versioned keys make future layout changes safe |
+| Reference-asset build | Temporary 2–4 vCPU EC2 build instance in `ca-central-1` writing reference assets directly to S3 | Decided | Build instance size and orchestration can change without changing asset keys |
 | Evaluation cache | Version-scoped S3 objects plus PostgreSQL job/coalescing state; cache successful predictions, metrics, rendered SVGs, and prediction WAVs; coalesce identical concurrent misses | Decided | Cache contents can be regenerated from predictions and manifests |
 | LLM approach | OpenAI `gpt-6.3-astra` replaces Qwen as the third approach, using the existing prompt and quantization settings | Decided | Approach manifest update is required to change provider or model |
 | LLM timeout/retry | 40 s per attempt, up to 3 attempts, 2 s then 5 s backoff with jitter, 150 s overall deadline | Decided | Configurable values to be tuned against live provider behavior |
@@ -65,11 +66,12 @@ The production deployment uses:
   PostgreSQL on persistent EBS stores job records, per-approach statuses,
   coalescing leases, and IP activity counters.
 - **Storage:** S3 stores immutable reference assets and evaluation-cache
-  objects. Local development and tests use local filesystem copies with the
-  same logical keys.
+  objects. Local development and tests use local filesystem evaluation-cache
+  storage with the same logical keys.
 - **Offline build:** reference assets for all 88,240 example + preset
-  combinations are generated offline and uploaded to S3. The visitor request
-  path never synthesizes reference audio.
+  combinations are generated on a temporary EC2 build instance in
+  `ca-central-1` and written directly to S3. The build instance is terminated
+  after publishing; the visitor request path never synthesizes reference audio.
 
 CloudFront routes `/api/*` to the API instance origin with caching disabled and
 buffering-aware headers. The API origin accepts requests only with the
@@ -194,8 +196,6 @@ reference-assets/<reference-manifest-version>/
 Preset-independent ground-truth scores are stored once as content-addressed
 shared objects and referenced by every applicable example + preset combination
 through the manifest. Audio and spectrogram objects are per example + preset.
-The local filesystem provider mirrors this layout under a configured local
-root so tests and development use the same logical keys.
 
 Evaluation-cache keys include both the active reference-asset manifest hash and
 the active approach manifest hash (which itself pins model/prompt/config
@@ -325,15 +325,17 @@ spectrograms:
   artifact), and ~0.7 GB shared SVG scores (about 31 KB each). Total S3 storage
   is roughly 55–60 GB including manifests and request/version overhead.
 - Single-vCPU estimate: roughly 0.5–1.5 seconds per combination for synthesis,
-  spectrogram generation, score rendering, and upload, depending on FluidSynth
-  and Verovio throughput. That is roughly 12–37 CPU-hours for all 88,240
-  combinations.
-- On a temporary 2–4 vCPU instance, expect roughly 3–19 hours of wall-clock
-  time. At small on-demand/spot EC2 rates this is usually a few dollars or less
-  of compute. S3 PUT requests for roughly 265,000 objects are about $1–3 USD.
-  The one-time build cost is therefore estimated at under ~$5 USD (~$7 CAD),
-  excluding developer time and any already-running development machine. These
-  figures must be replaced by real Phase 1/2 benchmark measurements.
+  spectrogram generation, score rendering, and direct-to-S3 writes, depending
+  on FluidSynth and Verovio throughput. That is roughly 12–37 CPU-hours for all
+  88,240 combinations.
+- On the temporary 2–4 vCPU EC2 build instance in `ca-central-1`, expect
+  roughly 3–19 hours of wall-clock time. At small on-demand/spot EC2 rates this
+  is usually a few dollars or less of compute. Writing directly to S3 avoids
+  any home upload step; S3 PUT requests for roughly 265,000 objects are about
+  $1–3 USD. The one-time build cost is therefore estimated at under ~$6 USD
+  (~$8 CAD), excluding developer time. Terminate the build instance after
+  publishing to avoid ongoing charges. These figures must be replaced by real
+  Phase 1/2 benchmark measurements.
 
 ## Dependency rationale
 
@@ -386,7 +388,7 @@ React state cover the MVP UI.
 | Amazon S3 | Required production store for pre-rendered reference assets and the evaluation cache; static frontend hosting uses a separate bucket. |
 | Amazon CloudFront + ACM + Route 53 | HTTPS custom-domain delivery, global caching for static/reference assets, and controlled API origin fronting. |
 | AWS WAF | CDN-layer per-IP rate limiting for the abuse-control requirement; paired with API-level exact limits. |
-| Amazon EC2 + EBS + Elastic IPs | Isolated API and worker hosts with persistent disk for self-hosted PostgreSQL and application state. |
+| Amazon EC2 + EBS + Elastic IPs | Isolated API and worker hosts with persistent disk for self-hosted PostgreSQL and application state; a temporary EC2 build instance runs the offline reference-asset build and writes directly to S3. |
 | Amazon SQS + dead-letter queue | Durable asynchronous queue between API and isolated workers. |
 | PostgreSQL server (system package on the API host) | Durable job, approach-status, coalescing, and IP-activity state without the monthly cost of a managed database. |
 | SSM Parameter Store | Free `SecureString` secret injection for the OpenAI API key; Secrets Manager is priced and rejected for MVP cost. |

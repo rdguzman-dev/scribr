@@ -27,9 +27,10 @@ Revalidate current `ca-central-1` and OpenAI prices before provisioning.
   100 uncached evaluations per month), the total is about **$47 USD (~$64 CAD)
   per month** before credits, with a range of roughly **$63–72 CAD** depending
   on OpenAI retries and spend within the $10 USD/month OpenAI budget.
-- The one-time offline asset build is separate: choosing local synthesis and
-  S3 upload costs about **$1–2 USD (~$2–3 CAD)** in S3 requests plus local
-  electricity, with no EC2 build charge.
+- The one-time offline asset build is separate: synthesizing on a temporary
+  EC2 build instance and writing directly to S3 costs about **$2–6 USD
+  (~$3–8 CAD)**, including temporary EC2/EBS compute and S3 requests, with no
+  local upload requirement.
 
 ## Assumptions
 
@@ -192,8 +193,8 @@ otherwise-cheaper credits expire and any of the following occur:
 ## Offline reference-asset build estimate
 
 This is a one-time or periodic rebuild cost, separate from the monthly
-operating estimate. The selected approach is **local synthesis on the
-developer's machine followed by upload to S3**.
+operating estimate. The selected approach is **synthesis on a temporary EC2
+build instance in `ca-central-1`, writing reference assets directly to S3**.
 
 ### Scope and output size
 
@@ -207,52 +208,55 @@ The build produces 22,060 unique ground-truth SVGs (shared content-addressed),
 | Shared ground-truth SVGs | 22,060 | ~31 KB | ~0.7 GB |
 | **Total objects / data** | **~198,540 objects** | | **~53.4 GB** (~55–60 GB with manifests and metadata) |
 
-### Local build duration
+### EC2 build duration
 
 Using the pre-benchmark assumption of 0.5–1.5 seconds per combination
 (issue #156 will replace this with measured throughput):
 
 - Total CPU time: 88,240 combinations × 0.5–1.5 s ≈ **12–37 CPU-hours**.
-- Wall-clock synthesis on a 4–8 core developer machine: roughly **2–10 hours**,
-  depending on parallel scaling and FluidSynth/Verovio throughput.
-- Upload of ~55–60 GB at common home upload speeds: roughly **1.3–6.7 hours**
-  at 20–100 Mbps, plus overhead for ~199,000 small PUT requests. Slower
-  uploads scale proportionally (for example, ~13 hours at 10 Mbps).
-- Realistic elapsed build time: roughly **4–17 hours** including synthesis and
-  upload. The build is resumable and scripted so failed uploads can be retried
-  without re-synthesizing existing assets.
+- Wall-clock synthesis on a temporary 2–4 vCPU EC2 instance in `ca-central-1`:
+  roughly **3–19 hours**, depending on vCPU count and FluidSynth/Verovio
+  throughput.
+- Direct S3 writes avoid home upload time entirely. Writing ~55–60 GB directly
+  to S3 adds request overhead for ~199,000 small PUTs but no separate local
+  upload step.
+- Realistic elapsed build time: roughly **3–19 hours**. The build is resumable
+  and scripted so failed S3 writes can be retried without re-synthesizing
+  existing assets. Terminate the build instance after publishing to avoid
+  ongoing charges.
 
-### Local build cost
+### EC2 build cost
 
 | Item | Assumption | One-time USD | One-time CAD |
 | --- | --- | ---: | ---: |
-| Local compute | Existing developer machine; no cloud compute charge | $0.00 | $0.00 |
-| Local electricity | 12–37 CPU-hours at ~100–200 W and ~$0.15/kWh | ~$0.20–1.10 | ~$0.28–1.52 |
-| S3 PUT requests | ~198,540 objects at $0.005 per 1,000 requests | ~$0.99 | ~$1.37 |
-| S3 inbound data transfer | Upload from local machine to S3 is free | $0.00 | $0.00 |
-| **One-time build total** | | **~$1–2** | **~$2–3** |
+| Temporary EC2 compute | 2–4 vCPU instance, 3–19 hours wall clock, on-demand or spot | ~$1–4 | ~$1.38–5.52 |
+| Pro-rated EBS volume | Ephemeral build volume for the same duration | negligible | negligible |
+| S3 PUT requests | ~198,540 objects at $0.005 per 1,000 requests | ~$0.99–1.33 | ~$1.37–1.84 |
+| S3 inbound data transfer | Direct EC2-to-S3 write within `ca-central-1` is free | $0.00 | $0.00 |
+| **One-time build total** | | **~$2–6** | **~$3–8** |
 
 Ongoing S3 storage for the built assets (~$1.35–1.47 USD/month) is included in
 the monthly operating estimate rather than in this one-time figure. Periodic
-rebuilds repeat the PUT and electricity cost; versioned prefixes may temporarily
-retain old assets until the developer removes them.
+rebuilds repeat the EC2 compute and PUT costs; versioned prefixes may
+temporarily retain old assets until the developer removes them.
 
-### Alternative: temporary EC2 build (not selected)
+### Alternative: local build (not selected)
 
-If home upload bandwidth is slow or a repeatable production-environment
-rebuild is needed, the same script can run on a temporary 2–4 vCPU EC2
-instance in `ca-central-1` and upload directly to S3:
+If a local-machine build is ever preferred, the same script can synthesize on
+the developer's machine and upload to S3:
 
-- Compute: roughly 3–19 hours wall clock on a temporary instance, ~$1–4 USD
-  on-demand (less on spot), plus negligible pro-rated EBS.
-- S3 PUT requests: same ~$1.00–1.33 USD.
-- Total: roughly **$2–6 USD (~$3–8 CAD)**, excluding developer time and with
-  no home upload requirement. The instance must be terminated after the build
-  to avoid ongoing charges.
+- Local compute and electricity: 12–37 CPU-hours at ~100–200 W and ~$0.15/kWh,
+  about ~$0.20–1.10 USD (~$0.28–1.52 CAD), using an existing machine.
+- S3 PUT requests: ~$1.00–1.33 USD.
+- Upload: ~1.3–6.7 hours for ~55–60 GB at 20–100 Mbps home upload speeds, with
+  slower connections scaling proportionally (for example, ~13 hours at
+  10 Mbps).
+- Total: roughly **$1–2 USD (~$2–3 CAD)**, excluding developer time.
 
-At these amounts the direct dollar difference is small compared with the
-monthly operating cost; local build was selected to avoid EC2 lifecycle
-management and because S3 inbound transfer is free.
+The direct dollar difference is small compared with the monthly operating cost.
+The temporary EC2 build was selected instead to avoid home upload bandwidth
+requirements, make full rebuilds repeatable in the production AWS environment,
+and write directly to S3.
 
 ## Pricing sources and revalidation
 
@@ -275,6 +279,6 @@ management and because S3 inbound transfer is free.
   (~865/request).
 - **Throughput assumption:** 0.5–1.5 seconds per reference-asset combination
   from the pre-benchmark estimate; replace with measured values from issue
-  #156 before relying on the duration or local-build conclusion.
+  #156 before relying on the duration or EC2-build conclusion.
 - **Free credits:** expected to offset a significant portion of early compute
   and hosting costs, but not itemized or netted against the list-price totals.
