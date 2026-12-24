@@ -14,7 +14,9 @@ choice in this record can still be changed before its dependents are built.
 All prices are approximate order-of-magnitude list-price estimates in USD,
 converted at 1 USD = 1.38 CAD. They are intended to compare alternatives and
 expose cost drivers, not to serve as a quote; revalidate prices in
-`ca-central-1` and the current OpenAI model catalog before provisioning.
+`ca-central-1` and the current OpenAI model catalog before provisioning. The
+detailed monthly CAD and offline asset-build estimate is in
+`docs/demo/cost-estimate.md`.
 
 ## Decision summary
 
