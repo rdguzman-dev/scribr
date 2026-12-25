@@ -49,7 +49,7 @@ The inference times for each approach are summarized in the following figure:
 
 ![Inference time figure](./assets/inference-time-figure.jpg)
 
-As we can see, the log-mel CNN had the fastest average inference time, achieving sub-40-millisecond inference. The pYIN and RMS gate came in second place, being (on average) over 7x slower than the log-mel CNN. GPT-6.3 Astra came in third place, being (on average) roughly 740x slower than the log-mel CNN. The human baseline came in last place, being roughly 26,880x slower than the log-mel CNN.  
+As we can see, the log-mel CNN had the fastest average inference time, achieving sub-40-millisecond inference. The pYIN and RMS gate came in second place, being (on average) over 7x slower than the log-mel CNN. GPT-6.3 Astra came in third place, being roughly 740x slower than the log-mel CNN. The human baseline came in last place, being roughly 26,880x slower than the log-mel CNN.  
 
 ### Key Takeaway
 
