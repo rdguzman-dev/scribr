@@ -19,17 +19,17 @@ Revalidate current `ca-central-1` and OpenAI prices before provisioning.
 - The developer is willing to consider **50+ CAD per month** if actual traffic
   justifies it.
 - The selected two-instance architecture has a gross list-price baseline of
-  about **$42 USD (~$58 CAD) per month before OpenAI usage**, so it is already
+  about **$56 USD (~$77 CAD) per month before OpenAI usage**, so it is already
   above the 30 CAD ideal and in the 50+ CAD range at list price. Free AWS
   credits are expected to offset a significant portion of early compute and
   hosting costs; the estimates below show gross list price before credits.
 - At the planning traffic envelope (a handful of users per week and fewer than
-  100 uncached evaluations per month), the total is about **$47 USD (~$64 CAD)
-  per month** before credits, with a range of roughly **$63–72 CAD** depending
+  100 uncached evaluations per month), the total is about **$61 USD (~$84 CAD)
+  per month** before credits, with a range of roughly **$83–91 CAD** depending
   on OpenAI retries and spend within the $10 USD/month OpenAI budget.
 - The one-time offline asset build is separate: synthesizing on a temporary
-  EC2 build instance and writing directly to S3 costs about **$2–6 USD
-  (~$3–8 CAD)**, including temporary EC2/EBS compute and S3 requests, with no
+  EC2 build instance and writing directly to S3 costs about **$1.50–2.00 USD
+  (~$2–3 CAD)**, including temporary EC2/EBS compute and S3 requests, with no
   local upload requirement.
 
 ## Assumptions
@@ -67,14 +67,17 @@ Revalidate current `ca-central-1` and OpenAI prices before provisioning.
 | Item | Assumption | USD/month | CAD/month |
 | --- | --- | ---: | ---: |
 | API EC2 instance | `t4g.micro`, Linux on-demand, 730 hours | $7.00 | $9.66 |
-| Worker EC2 instance | `t4g.small`, Linux on-demand, 730 hours | $14.00 | $19.32 |
+| Worker EC2 instance | `t4g.medium`, Linux on-demand, 730 hours | $28.00 | $38.64 |
 | Public IPv4 addresses | 2 Elastic IPs at ~$0.005/hour each | $7.30 | $10.07 |
 | Persistent EBS volume | 40 GB gp3 at ~$0.08/GB-month | $3.20 | $4.42 |
-| **Compute subtotal** | | **$31.50** | **$43.47** |
+| **Compute subtotal** | | **$45.50** | **$62.79** |
 
-Measured Phase 2 benchmarks may allow the worker to be downsized or replaced
-with the documented Lightsail fallback; those changes are configuration, not
-application changes.
+Measured Phase 2 benchmarks set the initial global worker cap at two concurrent
+jobs on `t4g.medium` (1,914.8 MiB aggregate peak RSS and 0.90 parallel
+efficiency at two workers). The previously proposed `t4g.small` (2 GiB) would
+be limited to one worker under the 70% memory limit; downgrading to it would
+save about $14 USD (~$19 CAD) per month at the cost of halving concurrency.
+Lightsail remains a documented cost-reduction fallback.
 
 ### Pre-rendered reference-asset storage and evaluation cache
 
@@ -135,25 +138,26 @@ identical concurrent misses bound this spend.
 
 | Category | USD/month | CAD/month |
 | --- | ---: | ---: |
-| Always-on compute | $31.50 | $43.47 |
+| Always-on compute | $45.50 | $62.79 |
 | Reference-asset and evaluation-cache storage | $1.50 | $2.07 |
 | CDN, requests, queueing, logs, secrets, WAF | $9.05 | $12.50 |
 | Expected GPT-6.3 Astra usage (120 requests/month) | $4.55 | $6.27 |
-| **Total before AWS credits and excluded fixed costs** | **$46.60** | **$64.31** |
+| **Total before AWS credits and excluded fixed costs** | **$60.60** | **$83.63** |
 
-At one OpenAI attempt per job the total is about **$63 CAD/month**; at the
-$10 USD OpenAI budget the total is about **$72 CAD/month**. Free AWS credits
+At one OpenAI attempt per job the total is about **$83 CAD/month**; at the
+$10 USD OpenAI budget the total is about **$91 CAD/month**. Free AWS credits
 reduce the near-term cash outflow below these gross list-price figures, but the
 list price is the basis for deciding whether traffic justifies 50+ CAD/month.
 
 ## Traffic-dependent deviations and the 50+ CAD threshold
 
 The selected architecture already crosses 50 CAD/month at list price because
-of always-on compute ($42.05 USD, ~$58 CAD before OpenAI). In other words, if
+of always-on compute ($56.05 USD, ~$77 CAD before OpenAI). In other words, if
 free credits do not cover the instances, 50+ CAD/month is justified
 immediately by the selected topology even with near-zero traffic. The 30 CAD
 ideal is not met by the selected two-instance topology at list price; reaching
-it requires free credits or one of the documented cost-reduction fallbacks
+it requires free credits, downgrading the worker to `t4g.small` with a
+one-worker cap, or one of the other documented cost-reduction fallbacks
 (single EC2, Lightsail, or revisiting the CDN/WAF tradeoff).
 
 Traffic adds to that baseline as follows:
@@ -169,11 +173,11 @@ Traffic adds to that baseline as follows:
 
 | Scenario | Uncached jobs/month | CloudFront GB/month | USD/month | CAD/month |
 | --- | ---: | ---: | ---: | ---: |
-| Idle (always-on only) | 0 | 20 | $42.05 | $58.03 |
-| Planning envelope (20% retries) | 100 | 20 | $46.60 | $64.31 |
-| 2× planning envelope | 200 | 40 | $52.84 | $72.92 |
-| 5× planning envelope | 500 | 100 | $71.58 | $98.78 |
-| 10× planning envelope | 1,000 | 200 | $102.81 | $141.88 |
+| Idle (always-on only) | 0 | 20 | $56.05 | $77.36 |
+| Planning envelope (20% retries) | 100 | 20 | $60.60 | $83.63 |
+| 2× planning envelope | 200 | 40 | $66.84 | $92.24 |
+| 5× planning envelope | 500 | 100 | $85.58 | $118.10 |
+| 10× planning envelope | 1,000 | 200 | $116.81 | $161.20 |
 
 Traffic would justify the 50+ CAD/month range rather than the 30 CAD ideal
 when always-on compute is in place (immediately at list price), or when
@@ -201,39 +205,41 @@ build instance in `ca-central-1`, writing reference assets directly to S3**.
 The build produces 22,060 unique ground-truth SVGs (shared content-addressed),
 88,240 per-preset reference WAVs, and 88,240 per-preset spectrogram PNGs:
 
-| Output | Count | Assumed size each | Total |
+| Output | Count | Measured size each | Total |
 | --- | ---: | ---: | ---: |
-| Reference WAVs | 88,240 | ~367 KB (8.5 s mono, 22,050 Hz PCM16) | ~32.4 GB |
-| Spectrogram PNGs | 88,240 | ~230 KB | ~20.3 GB |
-| Shared ground-truth SVGs | 22,060 | ~31 KB | ~0.7 GB |
-| **Total objects / data** | **~198,540 objects** | | **~53.4 GB** (~55–60 GB with manifests and metadata) |
+| Reference WAVs | 88,240 | ~375 KB | ~30.8 GiB (~33.1 GB) |
+| Spectrogram PNGs | 88,240 | ~257 KB | ~21.1 GiB (~22.7 GB) |
+| Shared ground-truth SVGs | 22,060 | ~35 KB | ~0.72 GiB (~0.77 GB) |
+| **Total objects / data** | **~198,540 objects** | | **~52.7 GiB (~56.6 GB)** (~55–60 GB with manifests and metadata) |
 
 ### EC2 build duration
 
-Using the pre-benchmark assumption of 0.5–1.5 seconds per combination
-(issue #156 will replace this with measured throughput):
+Measured on `c7g.xlarge` from a 128-combination sample (issue #156):
 
-- Total CPU time: 88,240 combinations × 0.5–1.5 s ≈ **12–37 CPU-hours**.
-- Wall-clock synthesis on a temporary 2–4 vCPU EC2 instance in `ca-central-1`:
-  roughly **3–19 hours**, depending on vCPU count and FluidSynth/Verovio
-  throughput.
+- Compute (synthesis + score rendering + spectrogram rendering): **8.47
+  CPU-hours**, about 0.35 s per combination.
+- Sequential direct-to-S3 writes: **1.89 hours** for all 198,540 objects.
+- Total single-process time: **10.36 hours**.
+- Linear 2- and 4-worker wall-time estimates: **5.18 hours** and **2.59
+  hours**, depending on vCPU count. The actual build should parallelize across
+  the build instance's vCPUs.
 - Direct S3 writes avoid home upload time entirely. Writing ~55–60 GB directly
   to S3 adds request overhead for ~199,000 small PUTs but no separate local
   upload step.
-- Realistic elapsed build time: roughly **3–19 hours**. The build is resumable
-  and scripted so failed S3 writes can be retried without re-synthesizing
-  existing assets. Terminate the build instance after publishing to avoid
-  ongoing charges.
+- Realistic elapsed build time: roughly **3–5 hours** on a 2–4 vCPU instance.
+  The build is resumable and scripted so failed S3 writes can be retried
+  without re-synthesizing existing assets. Terminate the build instance after
+  publishing to avoid ongoing charges.
 
 ### EC2 build cost
 
 | Item | Assumption | One-time USD | One-time CAD |
 | --- | --- | ---: | ---: |
-| Temporary EC2 compute | 2–4 vCPU instance, 3–19 hours wall clock, on-demand or spot | ~$1–4 | ~$1.38–5.52 |
+| Temporary EC2 compute | 2–4 vCPU instance, 2.6–5.2 hours wall clock, on-demand or spot | ~$0.40–0.60 | ~$0.55–0.83 |
 | Pro-rated EBS volume | Ephemeral build volume for the same duration | negligible | negligible |
 | S3 PUT requests | ~198,540 objects at $0.005 per 1,000 requests | ~$0.99–1.33 | ~$1.37–1.84 |
 | S3 inbound data transfer | Direct EC2-to-S3 write within `ca-central-1` is free | $0.00 | $0.00 |
-| **One-time build total** | | **~$2–6** | **~$3–8** |
+| **One-time build total** | | **~$1.50–2.00** | **~$2–3** |
 
 Ongoing S3 storage for the built assets (~$1.35–1.47 USD/month) is included in
 the monthly operating estimate rather than in this one-time figure. Periodic
@@ -245,8 +251,9 @@ temporarily retain old assets until the developer removes them.
 If a local-machine build is ever preferred, the same script can synthesize on
 the developer's machine and upload to S3:
 
-- Local compute and electricity: 12–37 CPU-hours at ~100–200 W and ~$0.15/kWh,
-  about ~$0.20–1.10 USD (~$0.28–1.52 CAD), using an existing machine.
+- Local compute and electricity: 10.36 CPU-hours at ~100–200 W and
+  ~$0.15/kWh, about ~$0.15–0.40 USD (~$0.20–0.55 CAD), using an existing
+  machine.
 - S3 PUT requests: ~$1.00–1.33 USD.
 - Upload: ~1.3–6.7 hours for ~55–60 GB at 20–100 Mbps home upload speeds, with
   slower connections scaling proportionally (for example, ~13 hours at
@@ -260,7 +267,8 @@ and write directly to S3.
 
 ## Pricing sources and revalidation
 
-- **Date of estimate:** 2026-12-23 (UTC).
+- **Date of estimate:** 2026-12-23 (UTC); benchmark measurements added
+  2026-12-27 (UTC).
 - **Currency:** 1 USD = 1.38 CAD, matching
   `docs/demo/architecture-decisions.md`.
 - **AWS pricing:** approximate standard `ca-central-1` on-demand list rates
@@ -277,8 +285,11 @@ and write directly to S3.
 - **Token usage:** observed 20-example human evaluation subset run: 8,197
   input tokens total (~410/request) and 17,302 output tokens total
   (~865/request).
-- **Throughput assumption:** 0.5–1.5 seconds per reference-asset combination
-  from the pre-benchmark estimate; replace with measured values from issue
-  #156 before relying on the duration or EC2-build conclusion.
+- **Benchmark measurements:** 2026-12-27 runs at commit
+  `a2bd6d70a04d2a1d00b0322c7481f48e6d9d807c` (see
+  `docs/demo/benchmarks.md`) measured 8.47 CPU-hours, 10.36 single-process
+  hours, 52.66 GiB estimated storage, and a worker cap of two on
+  `t4g.medium`. Offline S3 writes were measured to `us-east-1` rather than
+  the runbook default `ca-central-1`.
 - **Free credits:** expected to offset a significant portion of early compute
   and hosting costs, but not itemized or netted against the list-price totals.

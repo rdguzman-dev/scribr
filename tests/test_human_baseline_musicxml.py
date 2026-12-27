@@ -1,11 +1,16 @@
 """Tests for the human-baseline MusicXML engraver."""
 
+import sys
+import types
 import xml.etree.ElementTree as ET
+
+import pytest
 
 from experiments.human_baseline.musicxml import (
     _parts,
     _pitch_parts,
     musicxml,
+    render_svg,
 )
 from scribr.representation import Melody, Note
 
@@ -61,3 +66,34 @@ def test_musicxml_colors_missing_and_extra_notes() -> None:
     assert extra_notes[0].findtext("voice") == "2"
     assert measures[1].findtext("backup/duration") == "16"
     assert measures[1].findtext("forward/duration") == "12"
+
+
+def test_render_svg_adds_legend_with_fake_verovio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeToolkit:
+        def loadData(self, data: str) -> bool:
+            return True
+
+        def setOptions(self, options: dict[str, object]) -> None:
+            pass
+
+        def renderToSVG(self, page: int) -> str:
+            return (
+                '<svg xmlns="http://www.w3.org/2000/svg" '
+                'viewBox="0 0 100 50"></svg>'
+            )
+
+    monkeypatch.setitem(
+        sys.modules,
+        "verovio",
+        types.SimpleNamespace(toolkit=lambda: FakeToolkit()),
+    )
+
+    svg = render_svg(
+        "<score-partwise/>",
+        match_offsets=False,
+        show_errors=False,
+    )
+
+    assert "Expected output from the dataset label." in svg

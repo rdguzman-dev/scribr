@@ -329,6 +329,44 @@ def _pitch_parts(pitch: int) -> tuple[str, int, int]:
     return step, alter, octave - 1
 
 
+def render_svg(
+    musicxml: str,
+    *,
+    match_offsets: bool,
+    show_errors: bool = True,
+) -> str:
+    """Engrave `musicxml` to an SVG string with Verovio.
+
+    Args:
+        musicxml: MusicXML document to engrave.
+        match_offsets: Whether the legend says offsets were required.
+        show_errors: Whether the legend describes the error colors.
+
+    Returns:
+        The engraved SVG document.
+    """
+    import verovio  # ty: ignore[import-not-found]
+
+    toolkit = verovio.toolkit()
+    if not toolkit.loadData(musicxml):
+        raise ValueError("verovio could not load the generated MusicXML")
+    toolkit.setOptions(
+        {
+            "adjustPageHeight": True,
+            "footer": "none",
+            "pageHeight": 900,
+            "pageWidth": 2400,
+            "scale": 50,
+            "svgViewBox": True,
+        }
+    )
+    return _add_legend(
+        toolkit.renderToSVG(1),
+        match_offsets=match_offsets,
+        show_errors=show_errors,
+    )
+
+
 def render(
     musicxml: str,
     svg_path: Path,
@@ -346,23 +384,8 @@ def render(
         match_offsets: Whether the legend says offsets were required.
         show_errors: Whether the legend describes the error colors.
     """
-    import verovio  # ty: ignore[import-not-found]
-
-    toolkit = verovio.toolkit()
-    if not toolkit.loadData(musicxml):
-        raise ValueError("verovio could not load the generated MusicXML")
-    toolkit.setOptions(
-        {
-            "adjustPageHeight": True,
-            "footer": "none",
-            "pageHeight": 900,
-            "pageWidth": 2400,
-            "scale": 50,
-            "svgViewBox": True,
-        }
-    )
-    svg = _add_legend(
-        toolkit.renderToSVG(1),
+    svg = render_svg(
+        musicxml,
         match_offsets=match_offsets,
         show_errors=show_errors,
     )
