@@ -13,8 +13,8 @@ supervised deep learning approaches, and LLM transcribers:
   and validates note tables.
 - `scribr.deep_learning` trains per-step pitch-sequence models and
   exposes them through `Transcriber`. Shared dataset, target, and
-  transcription code lives in `common/`, and each architecture has its
-  own sub-package (`logmel_cnn/`, `basic_pitch/`).
+  transcription code lives in `common/`, and the log-mel CNN has its
+  own sub-package (`logmel_cnn/`).
 - `scribr.midi` exports a `Melody` to a Standard MIDI File.
 - `scribr.wav` encodes and decodes WAV bytes and writes synthesized audio
   to a WAV file.
@@ -33,8 +33,7 @@ supervised deep learning approaches, and LLM transcribers:
 
 `uv sync` installs the runtime dependencies (`librosa`, PyTorch, `torchaudio`,
 `numpy`, `scipy`, `mido`, `tfrecord`, `pyfluidsynth`, `mir_eval`, `httpx2`)
-and the development tools (`pytest`, MLflow, Optuna,
-`onnx`, `onnxruntime`). TensorFlow is not required.
+and the development tools (`pytest`, MLflow, Optuna).
 
 ### 1. Install dependencies
 
@@ -128,12 +127,10 @@ uv run scribr  # prints a short banner if the package is importable
 
 Unit tests use committed fixtures and a fake FluidSynth backend, so they pass
 without the dataset or a SoundFont. The FluidSynth integration test is
-skipped unless `SCRIBR_SOUNDFONT` is set, and the Basic Pitch reference tests
-are skipped unless `SCRIBR_BASIC_PITCH_ONNX` is set:
+skipped unless `SCRIBR_SOUNDFONT` is set:
 
 ```bash
 uv run pytest -m integration
-uv run pytest -m basic_pitch
 ```
 
 ## Architecture
@@ -145,21 +142,18 @@ experiments/
 ├── algorithmic/         # algorithmic transcription experiments
 ├── common/              # shared experiment specs, materialization, scoring
 ├── deep_learning/       # supervised deep learning experiments
-│   ├── basic_pitch/     # Basic Pitch transfer-learning experiment
 │   └── logmel_cnn/      # log-mel CNN experiment
 ├── human_baseline/      # human transcription baseline
 └── llm/                 # LLM-based transcription experiments
 scripts/
 ├── build_test_manifest.py  # test-split metadata/reference manifest
-├── convert_basic_pitch.py  # Basic Pitch ONNX weight conversion
 └── download_dataset.py     # TFRecord shards download
 src/scribr/
 ├── algorithmic/         # algorithmic transcription approach
 ├── data/                # lazy TFRecord access (MelodyDataset)
 ├── deep_learning/       # supervised deep learning approach
 │   ├── common/          # shared dataset, targets, and transcriber
-│   ├── logmel_cnn/      # log-mel CNN features and model
-│   └── basic_pitch/     # Basic Pitch CQT frontend and trunk
+│   └── logmel_cnn/      # log-mel CNN features and model
 ├── evaluation/          # mir_eval metrics (evaluate, evaluate_transcriber)
 ├── llm/                 # LLM-based approach
 ├── midi/                # Melody -> .mid (write_midi)
@@ -348,13 +342,11 @@ pitches stay separate notes instead of merging.
 
 ### Transcription approaches
 
-Both supervised deep learning architectures are implemented through the shared
+The supervised deep learning approach is implemented through the shared
 `DeepLearningTranscriber`, which predicts one pitch-sequence token per dataset
 step and decodes it to a `Melody`. The log-mel CNN experiment lives in
-[`experiments/deep_learning/logmel_cnn`](experiments/deep_learning/logmel_cnn/README.md),
-and the Basic Pitch transfer-learning experiment lives in
-[`experiments/deep_learning/basic_pitch`](experiments/deep_learning/basic_pitch/README.md)
-(no full training run is recorded yet). See [`experiments/deep_learning`](experiments/deep_learning/README.md) for the
+[`experiments/deep_learning/logmel_cnn`](experiments/deep_learning/logmel_cnn/README.md).
+See [`experiments/deep_learning`](experiments/deep_learning/README.md) for the
 shared training infrastructure. The algorithmic approach is implemented by
 `AlgorithmicTranscriber`; see [`experiments/algorithmic`](experiments/algorithmic/README.md) for evaluation and a
 direct comparison with the human baseline. `LLMTranscriber` uses
@@ -472,11 +464,8 @@ treat the offset-aware numbers as a secondary signal.
 ```bash
 uv run pytest                 # unit tests, no dataset or SoundFont needed
 uv run pytest -m integration  # FluidSynth rendering (needs SCRIBR_SOUNDFONT)
-uv run pytest -m basic_pitch  # ONNX checks (needs SCRIBR_BASIC_PITCH_ONNX)
 ```
 
 Unit tests use byte-identical prefixes of real published shards
 (`tests/fixtures/`) and a fake FluidSynth backend. The integration test is
-skipped unless `SCRIBR_SOUNDFONT` points at an existing SoundFont, and the
-Basic Pitch reference tests are skipped unless `SCRIBR_BASIC_PITCH_ONNX`
-points at the `nmp.onnx` export from `basic-pitch==0.4.0`.
+skipped unless `SCRIBR_SOUNDFONT` points at an existing SoundFont.

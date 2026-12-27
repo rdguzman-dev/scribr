@@ -463,8 +463,7 @@ uv run python -m experiments.deep_learning.logmel_cnn.evaluate \
 
 Manifest mode verifies every WAV and reference hash, transcribes the
 recorded audio rather than re-synthesizing it, and writes the manifest
-provenance into the report. The same flag works for
-`experiments.deep_learning.basic_pitch.evaluate`.
+provenance into the report.
 
 ## Layout
 
