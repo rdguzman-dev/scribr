@@ -43,7 +43,7 @@ detailed monthly CAD and offline asset-build estimate is in
 | Logging and alerts | Structured JSON logs to CloudWatch with 14-day retention; warnings and budget alerts emailed to `rdguzman.dev@gmail.com` via SNS | Decided | Destinations and retention are configuration |
 | Domain and TLS | Custom domain purchased by the developer, Route 53 DNS, ACM certificate for CloudFront, public HTTPS | Decided | DNS provider and CDN configuration are reversible |
 | IP abuse controls | Per-IP limits at the CloudFront/WAF layer and exact Evaluate limits in the API; 14-day IP retention, 4-hour configurable block, email warnings | Decided | Thresholds and block duration are configurable |
-| Global worker cap | Initial configurable cap of 2 concurrent evaluation jobs on the worker; validate with benchmarks | Provisional | A configuration change and redeploy |
+| Global worker cap | Configurable cap of 2 concurrent evaluation jobs on the `t4g.medium` worker; benchmarked at 1,914.8 MiB aggregate peak RSS and 0.90 parallel efficiency (single worker: 1,072.2 MiB) | Decided | A configuration change and redeploy |
 
 ## Application architecture
 
@@ -271,8 +271,13 @@ canonical result artifacts live in the cache store.
   Evaluate actions. IP activity rows in PostgreSQL and CloudWatch logs are
   retained for 14 days; rows and log entries older than that are pruned.
 - **Global cap:** the worker configuration limits concurrent evaluation jobs
-  (initially 2, provisional pending benchmark) so excess work waits in SQS
-  rather than dropping or running unbounded inference.
+  to 2 on `t4g.medium`, supported by measured aggregate peak RSS of 1,914.8
+  MiB (within the 2,676.8 MiB memory limit) and 0.90 parallel efficiency. The
+  previously proposed `t4g.small` (2 GiB) would be limited to one worker under
+  the same 70% memory limit. Excess work waits in SQS rather than dropping or
+  running unbounded inference. CPU-only evaluation work is about 2 s per job;
+  GPT-6.3 Astra provider latency and queue waiting remain outside the benchmark
+  and must be reviewed against the 2–4 minute total evaluation target.
 
 ## Hosting comparison and monthly cost estimates
 
@@ -285,7 +290,7 @@ of monthly CloudFront delivery.
 
 | Option | Approximate monthly cost (USD / CAD) | Assessment |
 | --- | --- | --- |
-| **Selected:** 2 EC2 instances (`t4g.micro` API + `t4g.small` worker), 2 IPv4 addresses, ~40 GB EBS, S3 ~60 GB, CloudFront, WAF rate rule, SQS, SSM, Route 53, 14-day logs, domain amortized | ~$44–46 infrastructure + $2–10 OpenAI estimate = **~$46–56 / ~$63–77 CAD** | Meets API/worker isolation, durable SQS/PostgreSQL state, HTTPS/custom domain, CDN/WAF controls, and no managed-container premium. Above the <30 CAD ideal; within the 50+ CAD range the developer is willing to consider if traffic justifies it. Free credits offset early months. |
+| **Selected:** 2 EC2 instances (`t4g.micro` API + `t4g.medium` worker), 2 IPv4 addresses, ~40 GB EBS, S3 ~60 GB, CloudFront, WAF rate rule, SQS, SSM, Route 53, 14-day logs, domain amortized | ~$58–60 infrastructure + $2–10 OpenAI estimate = **~$60–70 / ~$83–97 CAD** | Meets API/worker isolation, durable SQS/PostgreSQL state, HTTPS/custom domain, CDN/WAF controls, and no managed-container premium. Above the <30 CAD ideal; within the 50+ CAD range the developer is willing to consider if traffic justifies it. Free credits offset early months. |
 | Single EC2 all-in-one (`t4g.small` running API, worker, PostgreSQL) + same edge/WAF/domain | ~$33–41 / ~$45–56 CAD | Cheaper, but API and workers share a failure/CPU domain and a heavy evaluation can degrade request handling. Rejected because API/worker isolation is required. |
 | Two Lightsail instances (e.g. $7 API + $12 worker, bundled SSD/IPv4) + same edge/WAF/domain | ~$33–41 / ~$45–56 CAD | Comparable cost to single EC2 while retaining instance separation, but less consistent with VPC/IAM/Security Group/Terraform patterns. Documented as a cost-reduction fallback, not selected. |
 | Amazon ECS Fargate: 2 small always-on tasks + Application Load Balancer + same edge/WAF/domain | ~$70–80 / ~$97–110 CAD | Managed container convenience and scaling are not needed at this traffic level; ALB and per-task overhead dominate. Rejected. |
@@ -296,11 +301,12 @@ of monthly CloudFront delivery.
 
 The selected architecture is therefore above the ideal 30 CAD target mainly
 because of two always-on instances, two public IPv4 addresses, WAF, and domain
-costs. The provisional choices that can reduce it after measurement are
-downgrading the worker instance if benchmarks show headroom, using Lightsail if
-its operational tradeoffs are acceptable, or dropping the CDN/WAF layer only if
-the security/HTTPS tradeoff is revisited. None of those changes requires
-reworking the application.
+costs. Measured benchmarks support `t4g.medium` for the two-worker cap;
+downgrading the worker to `t4g.small` would save about $14 USD (~$19 CAD) per
+month but limit concurrency to one worker under the 70% memory limit. Other
+remaining cost-reduction choices are Lightsail if its operational tradeoffs are
+acceptable, or dropping the CDN/WAF layer only if the security/HTTPS tradeoff
+is revisited. None of those changes requires reworking the application.
 
 ### Expected GPT-6.3 Astra usage
 
@@ -320,22 +326,23 @@ The offline build produces 22,060 unique ground-truth scores (shared
 content-addressed) and 88,240 per-preset WAV clips plus 88,240 PNG
 spectrograms:
 
-- Estimated working set: ~32 GB WAV (367 KB average for 8.5 s mono 22,050 Hz
-  PCM16), ~20 GB spectrogram PNGs (about 230 KB each based on the existing
-  artifact), and ~0.7 GB shared SVG scores (about 31 KB each). Total S3 storage
-  is roughly 55–60 GB including manifests and request/version overhead.
-- Single-vCPU estimate: roughly 0.5–1.5 seconds per combination for synthesis,
-  spectrogram generation, score rendering, and direct-to-S3 writes, depending
-  on FluidSynth and Verovio throughput. That is roughly 12–37 CPU-hours for all
-  88,240 combinations.
-- On the temporary 2–4 vCPU EC2 build instance in `ca-central-1`, expect
-  roughly 3–19 hours of wall-clock time. At small on-demand/spot EC2 rates this
-  is usually a few dollars or less of compute. Writing directly to S3 avoids
-  any home upload step; S3 PUT requests for roughly 265,000 objects are about
-  $1–3 USD. The one-time build cost is therefore estimated at under ~$6 USD
-  (~$8 CAD), excluding developer time. Terminate the build instance after
-  publishing to avoid ongoing charges. These figures must be replaced by real
-  Phase 1/2 benchmark measurements.
+- Measured working set: ~30.8 GiB WAV (375 KB average for 8.5 s mono
+  22,050 Hz PCM16), ~21.1 GiB spectrogram PNGs (about 257 KB each), and
+  ~0.7 GiB shared SVG scores (about 35 KB each). Total S3 storage is roughly
+  52.7 GiB (~56.6 GB), or ~55–60 GB including manifests and request/version
+  overhead.
+- Measured compute and direct-to-S3 writes: 8.47 CPU-hours for synthesis,
+  score rendering, and spectrogram generation, plus 1.89 hours for sequential
+  S3 PUTs across all 198,540 objects (~0.35 s compute per combination). Total
+  single-process time is 10.36 hours.
+- On the temporary 2–4 vCPU EC2 build instance, expect roughly 5.18 hours on 2
+  workers or 2.59 hours on 4 workers under linear scaling (about 3–5 hours of
+  wall-clock time). Writing directly to S3 avoids any home upload step; S3 PUT
+  requests for roughly 198,540 objects are about $1.00–1.33 USD. The one-time
+  build cost is therefore roughly $1.50–2.00 USD (~$2–3 CAD), excluding
+  developer time; offline S3 write timings were measured in `us-east-1` rather
+  than `ca-central-1`. Terminate the build instance after publishing to avoid
+  ongoing charges.
 
 ## Dependency rationale
 

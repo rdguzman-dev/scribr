@@ -3,7 +3,7 @@
 This runbook reproduces the Phase 1 measurements for issue #156:
 
 - **CPU evaluation benchmark:** pYIN transcription, log-mel CNN inference,
-  and prediction-audio rendering on the proposed worker instance. It reports
+  and prediction-audio rendering on the selected worker instance. It reports
   per-stage latency, peak worker RSS, throughput, and scaling across worker
   process counts.
 - **Offline reference-asset benchmark:** reference synthesis, ground-truth
@@ -76,11 +76,11 @@ actual build should parallelize across the build instance's vCPUs.
 The commands below launch an Ubuntu 24.04 arm64 instance, upload the local
 SoundFont and model artifacts, run one benchmark, copy the reports back, and
 terminate the instance. Run them from the repository root with AWS credentials
-configured. For the evaluation benchmark, use a `t4g.medium` instance (larger
-than the `t4g.small` worker in the architecture review to avoid memory pressure
-during concurrent benchmark workers). For the offline build benchmark, use a
-4-vCPU instance (`c7g.xlarge`). Keep the instance running if a
-remote command fails so the console log can be inspected.
+configured. For the evaluation benchmark, use the selected `t4g.medium`
+worker instance, whose memory supports two concurrent benchmark workers. For
+the offline build benchmark, use a 4-vCPU instance (`c7g.xlarge`). Keep the
+instance running if a remote command fails so the console log can be
+inspected.
 
 ### 1. Common prerequisites
 
@@ -272,13 +272,86 @@ aws ec2 delete-key-pair --region "$AWS_REGION" --key-name "$KEY_NAME"
 aws s3 rb "s3://$BUCKET" --region "$AWS_REGION"
 ```
 
+## Measured AWS results
+
+Recorded from the operational runs on 2026-12-27 (UTC) at commit
+`a2bd6d70a04d2a1d00b0322c7481f48e6d9d807c` on Ubuntu 24.04 arm64 with Python
+3.13.18. The commands above produce the full reports in `outputs/benchmarks/`.
+
+### CPU evaluation benchmark (`t4g.medium`)
+
+Environment: 2 logical CPUs, 3823.9 MiB RAM. Sample: 64 examples, 2 warmup
+rounds, 1 torch thread per worker, fixture preparation 4.557 s.
+
+| Workers | Tasks | Wall (s) | Work wall (s) | Startup max (s) | Jobs/s | Mean job CPU (s) | Max worker RSS (MiB) | Sum worker RSS (MiB) | Speedup | Efficiency |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 64 | 150.812 | 126.269 | 1.921 | 0.507 | 1.9725 | 1072.2 | 1072.2 | 1.00 | 1.00 |
+| 2 | 64 | 78.576 | 69.918 | 0.277 | 0.915 | 2.0442 | 957.6 | 1914.8 | 1.81 | 0.90 |
+
+| Workers | Workload | Count | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) | Total (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | pyin | 64 | 1750.125 | 1703.158 | 2279.758 | 2434.790 | 112.008 |
+| 1 | cnn_inference | 64 | 150.925 | 150.367 | 152.767 | 178.517 | 9.659 |
+| 1 | prediction_audio_render | 64 | 71.452 | 71.837 | 79.401 | 82.020 | 4.573 |
+| 2 | pyin | 64 | 1780.247 | 1736.959 | 2356.867 | 2511.357 | 113.936 |
+| 2 | cnn_inference | 64 | 196.081 | 190.860 | 220.052 | 220.922 | 12.549 |
+| 2 | prediction_audio_render | 64 | 67.844 | 66.233 | 73.432 | 104.116 | 4.342 |
+
+Recommended initial global evaluation-worker cap: **2** concurrent workers.
+Both tested levels satisfy the 70% host-memory limit (2676.8 MiB) and the 60%
+parallel-efficiency minimum: two workers use 1914.8 MiB aggregate peak RSS
+(50.1% of host memory) with 0.90 parallel efficiency. Per-job CPU work is
+about 1.97–2.04 s and is dominated by pYIN (~1.75–1.78 s mean). Two workers
+peak at 1914.8 MiB aggregate RSS, so the previously proposed `t4g.small`
+(2 GiB) would be limited to one worker (1072.2 MiB measured, ~52% of its
+memory); retaining `t4g.medium` supports the measured cap of two.
+
+### Offline reference-asset benchmark (`c7g.xlarge`)
+
+Environment: 4 logical CPUs, 7755.7 MiB RAM. Sample: 32 examples and 128
+example + preset combinations across the four presets, sequentially in one
+process. Direct-to-S3 writes used
+`s3://scribr-benchmark-932839655705/benchmarks/reference-assets` in
+`us-east-1`.
+
+| Stage | Count | Mean (ms) | Median (ms) | p95 (ms) | Max (ms) | Total (s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| reference_synthesis | 128 | 50.423 | 48.445 | 58.950 | 160.193 | 6.454 |
+| score_render | 32 | 12.200 | 9.990 | 18.500 | 54.964 | 0.390 |
+| spectrogram_render | 128 | 292.076 | 272.388 | 282.271 | 2489.883 | 37.386 |
+| s3_write | 288 | 34.327 | 33.126 | 48.277 | 71.506 | 9.886 |
+| s3_write_wav | 128 | 36.511 | 34.756 | 52.447 | 60.276 | 4.673 |
+| s3_write_png | 128 | 33.092 | 31.553 | 41.422 | 71.506 | 4.236 |
+| s3_write_svg | 32 | 30.534 | 29.625 | 33.701 | 58.061 | 0.977 |
+
+| Metric | Value |
+| --- | --- |
+| Example + preset combinations | 88240 |
+| Unique ground-truth scores | 22060 |
+| Expected objects (WAV + PNG + SVG) | 198540 |
+| Compute CPU hours (synthesis + score + spectrogram) | 8.47 |
+| Direct-to-S3 write time (h, sequential) | 1.89 |
+| Total single-process time (h) | 10.36 |
+| Wall time with 2 workers (h, linear estimate) | 5.18 |
+| Wall time with 4 workers (h, linear estimate) | 2.59 |
+| Estimated WAV storage (GiB) | 30.81 |
+| Estimated PNG storage (GiB) | 21.13 |
+| Estimated SVG storage (GiB) | 0.72 |
+| Estimated total storage (GiB) | 52.66 |
+
+Memory: 663.6 MiB peak RSS after imports and synthesizer setup; 1094.3 MiB
+peak RSS after the workload. The 2- and 4-worker wall-time estimates assume
+linear scaling from the single-process measurement with no contention, and
+the direct-to-S3 timings omit manifest writes. The offline run wrote to
+`us-east-1` rather than the runbook default `ca-central-1`, so S3 write
+latency should be revalidated if the build runs in `ca-central-1`.
+
 ## Recording the results
 
-After the run, attach `outputs/benchmarks/evaluation.{json,md}` and
-`outputs/benchmarks/offline-assets.{json,md}` to the issue or copy the key
-measurements into `docs/demo/cost-estimate.md` and the provisional worker-cap
-decision in `docs/demo/architecture-decisions.md`. The evaluation report
-contains a provisional worker-cap recommendation based on measured worker
-throughput and memory. The offline report contains measured per-stage latency,
-peak RSS, extrapolated full-build CPU/wall hours, and estimated reference-asset
-storage.
+After a rerun, attach `outputs/benchmarks/evaluation.{json,md}` and
+`outputs/benchmarks/offline-assets.{json,md}` to the issue and copy the key
+measurements into `docs/demo/cost-estimate.md` and the worker-cap decision in
+`docs/demo/architecture-decisions.md`. The evaluation report contains a
+worker-cap recommendation based on measured worker throughput and memory. The
+offline report contains measured per-stage latency, peak RSS, extrapolated
+full-build CPU/wall hours, and estimated reference-asset storage.
