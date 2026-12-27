@@ -150,6 +150,7 @@ experiments/
 ├── human_baseline/      # human transcription baseline
 └── llm/                 # LLM-based transcription experiments
 scripts/
+├── build_test_manifest.py  # test-split metadata/reference manifest
 ├── convert_basic_pitch.py  # Basic Pitch ONNX weight conversion
 └── download_dataset.py     # TFRecord shards download
 src/scribr/
