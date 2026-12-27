@@ -26,10 +26,10 @@ through `SCRIBR_SOUNDFONT` or `--soundfont`.
 uv run python -m scripts.benchmark_demo evaluation \
   --soundfont GeneralUser-GS.sf2 \
   --examples 64 \
-  --workers 1 2 4 \
+  --workers 1 2 \
   --warmup-rounds 2 \
   --output-dir outputs/benchmarks \
-  --label t4g.small
+  --label t4g.medium
 ```
 
 The sample is the leading `--examples` official test-split records with the
@@ -76,9 +76,10 @@ actual build should parallelize across the build instance's vCPUs.
 The commands below launch an Ubuntu 24.04 arm64 instance, upload the local
 SoundFont and model artifacts, run one benchmark, copy the reports back, and
 terminate the instance. Run them from the repository root with AWS credentials
-configured. Instance types match the architecture review: use a `t4g.small`
-for the proposed worker evaluation benchmark and a 4-vCPU build instance
-(`c7g.xlarge`) for the offline build benchmark. Keep the instance running if a
+configured. For the evaluation benchmark, use a `t4g.medium` instance (larger
+than the `t4g.small` worker in the architecture review to avoid memory pressure
+during concurrent benchmark workers). For the offline build benchmark, use a
+4-vCPU instance (`c7g.xlarge`). Keep the instance running if a
 remote command fails so the console log can be inspected.
 
 ### 1. Common prerequisites
@@ -142,10 +143,10 @@ export ROOT_DEVICE=$(aws ec2 describe-images --region "$AWS_REGION" \
 If the key pair, security group, role, or bucket already exists from a prior
 attempt, skip its creation command and reuse the existing resource.
 
-### 2. CPU evaluation benchmark on `t4g.small`
+### 2. CPU evaluation benchmark on `t4g.medium`
 
 ```bash
-export EVAL_TYPE=t4g.small
+export EVAL_TYPE=t4g.medium
 export EVAL_ID=$(aws ec2 run-instances --region "$AWS_REGION" \
   --image-id "$AMI_ID" --instance-type "$EVAL_TYPE" \
   --key-name "$KEY_NAME" --security-group-ids "$SG_ID" \
@@ -185,7 +186,7 @@ cd "$HOME/scribr"
 uv sync
 uv run python scripts/download_dataset.py --splits test
 uv run python -m scripts.benchmark_demo evaluation \
-  --examples 64 --workers 1 2 4 --warmup-rounds 2 \
+  --examples 64 --workers 1 2 --warmup-rounds 2 \
   --soundfont "$HOME/benchmark-assets/GeneralUser-GS.sf2" \
   --parameters "$HOME/benchmark-assets/best_parameters.json" \
   --checkpoint "$HOME/benchmark-assets/best.pt" \
