@@ -1,12 +1,12 @@
-# OpenAI, Qwen, and Gemini transcription
+# OpenAI and Qwen transcription
 
 `scribr.llm.LLMTranscriber` implements the unchanged `Transcriber` protocol.
 It receives synthesized mono floating-point audio, sample rate, and tempo.
 `scribr.wav.encode_wav` encodes mono PCM16 WAV bytes in memory; the request
 sends these bytes inline without a temporary file or a Files API upload.
-OpenAI is the default provider. Qwen and Gemini are available only when
-explicitly selected with `--provider qwen` / `--provider gemini` or the
-equivalent `LLMConfig` setting. All providers share the same WAV encoder,
+OpenAI is the default provider. Qwen is available only when explicitly
+selected with `--provider qwen` or the equivalent `LLMConfig` setting. Both
+providers share the same WAV encoder,
 note-table parser, canonical `Melody`, and evaluation metrics.
 
 ## Setup
@@ -54,18 +54,17 @@ are ignored. Only a completed final answer is parsed and cached. A missing
 completion marker, output-limit finish, refusal, or malformed stream fails
 within the same bounded retry budget. Qwen uses a 7 MiB WAV limit to leave
 room for base64 under the provider's 10 MB encoded-data limit. Its cache
-includes provider, regional endpoint, model, and request settings, so a
-Gemini result is never reused for Qwen.
+includes provider, regional endpoint, model, and request settings, so an
+OpenAI result is never reused for Qwen.
 
 `scribr.llm.prompts` owns the full versioned text, including Qwen's file
 duration and seconds-to-beats examples. There is no provider-specific prompt
-suffix in the transcriber. `v0` preserves the previous Qwen and Gemini prompts
-byte for byte; OpenAI uses Gemini's base text without Qwen's timing suffix.
-All versions request quarter-note beats and supply no evaluated reference
-pitches or event times. Qwen and Gemini explicitly request temperature `0`;
-the older Qwen pilot omitted temperature and is not a controlled baseline for
-the new experiments. OpenAI omits sampling temperature and records its fixed
-reasoning setting instead.
+suffix in the transcriber. `v0` preserves the previous Qwen prompt byte for
+byte; OpenAI uses the base text without Qwen's timing suffix. All versions
+request quarter-note beats and supply no evaluated reference pitches or event
+times. Qwen explicitly requests temperature `0`; the older Qwen pilot omitted
+temperature and is not a controlled baseline for the new experiments. OpenAI
+omits sampling temperature and records its fixed reasoning setting instead.
 
 `--trim-leading-silence` is optional and off by default. It crops leading
 samples below a small amplitude floor, records their duration, and adds it back to
@@ -80,29 +79,8 @@ recorded in report parameters. It addresses models that reset time zero to
 the first sounding note. It does not correct other timing or pitch errors.
 
 Qwen credentials are read only from `QWEN_API_KEY`; the adapter does not
-fall back to the Gemini or OpenAI keys. Model Studio quotas and billing apply
+fall back to the OpenAI key. Model Studio quotas and billing apply
 to live requests. The unit tests mock the HTTP stream and make no paid calls.
-
-### Gemini (explicit)
-
-Select Gemini with `--provider gemini` or `LLMConfig(provider="gemini")`.
-Set `LLM_API_KEY` (falling back to `GEMINI_API_KEY`) to your Gemini Developer
-API key and `LLM_MODEL` to an audio-input-capable Gemini model ID. Keep Gemini
-credentials separate from Qwen credentials.
-
-```bash
-uv run --env-file .env python -m experiments.llm.evaluate \
-  --provider gemini --model GEMINI_MODEL_ID
-```
-
-The official `google-genai` dependency handles Gemini's inline audio requests
-and provider responses. Its default HTTP transport, `httpx2`, is an explicit
-dependency so connection failures and timeouts use the same bounded retry
-handling as HTTP errors. SDK retries are disabled so `max_attempts` is the
-total application request budget per clip. Requests use a configurable
-timeout, a minimum interval, and exponential backoff for transient HTTP
-failures. Invalid or incomplete tables also consume this same retry budget.
-Authentication and other permanent HTTP errors fail immediately.
 
 ### GPT-6.3 Astra (OpenAI default)
 
@@ -110,7 +88,7 @@ OpenAI is the default provider and can also be selected with
 `--provider openai` or `LLMConfig(provider="openai")`. Set `OPENAI_API_KEY`
 and `LLM_MODEL=gpt-6.3-astra` in the environment, or pass
 `--model gpt-6.3-astra`. The key is read only from `OPENAI_API_KEY`; it never
-falls back to the Qwen or Gemini credentials. The
+falls back to the Qwen credentials. The
 [official model catalog](https://platform.openai.com/docs/models/gpt-6.3-astra)
 identifies `gpt-6.3-astra` as supporting audio input and text output. Its
 [audio-understanding guide](https://platform.openai.com/docs/guides/audio-understanding)
@@ -292,10 +270,10 @@ hits. The format is owned by `experiments/llm/records.py`:
 - `summary`: invalid count, completed count, total and per-example wall time,
   API request time, local cache reuse time, cache hits, and new prompt tokens.
 
-Gemini usage comes from `usage_metadata.prompt_token_count`; Qwen requests
-`stream_options.include_usage` and reads `usage.prompt_tokens`, including the
-final usage-only stream event. OpenAI reads `usage.input_tokens` from the
-Responses API. These counts include the provider's audio input accounting. If
+Qwen requests `stream_options.include_usage` and reads `usage.prompt_tokens`,
+including the final usage-only stream event. OpenAI reads
+`usage.input_tokens` from the Responses API. These counts include the
+provider's audio input accounting. If
 usage is absent, tokens are `null` with a reason, never estimated. Example
 usage sums retries only when every attempt reported usage;
 otherwise the individual known counts remain available in `attempts`.
@@ -327,8 +305,8 @@ audio, and generation settings; versions never share cached answers. Legacy
 integer-version caches are not treated as responses for the new version IDs.
 
 Keep the model, provider generation settings, quantization, preprocessing,
-retry budget, and selected WAVs fixed. This means temperature `0` for Qwen and
-Gemini, and fixed `medium` reasoning with no temperature for OpenAI. Use
+retry budget, and selected WAVs fixed. This means temperature `0` for Qwen,
+and fixed `medium` reasoning with no temperature for OpenAI. Use
 validation data for all prompt decisions. The control measures observed
 wording sensitivity, not a statistical confidence interval;
 even temperature `0` does not guarantee a provider returns identical answers.

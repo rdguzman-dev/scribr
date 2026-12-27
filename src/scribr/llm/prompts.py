@@ -57,12 +57,12 @@ class PromptVersion:
 
 
 def _templates(base: str) -> dict[str, str]:
-    # Preserve historical text; OpenAI shares Gemini's base instructions.
-    return {"gemini": base, "openai": base, "qwen": base + _TIMING}
+    # Preserve historical text; OpenAI and Qwen share the base instructions.
+    return {"openai": base, "qwen": base + _TIMING}
 
 
-# v0 preserves existing Qwen/Gemini text byte for byte and defines OpenAI's
-# base text. It is the reference arm; its hypothesis is that the current
+# v0 preserves existing Qwen text byte for byte and defines OpenAI's base
+# text. It is the reference arm; its hypothesis is that the current
 # instructions set the baseline.
 _V0 = PromptVersion(
     "Existing prompt, including Qwen timing instructions.",

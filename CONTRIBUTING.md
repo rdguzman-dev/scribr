@@ -9,8 +9,8 @@ supervised deep learning approaches, and LLM transcribers:
 - `scribr.data` streams the TFRecord dataset on demand.
 - `scribr.synthesis` renders a `Melody` to audio with FluidSynth.
 - `scribr.algorithmic` estimates notes with pYIN and spectral onset detection.
-- `scribr.llm` sends in-memory WAV audio to OpenAI (the default), Qwen, or
-  Gemini and validates note tables.
+- `scribr.llm` sends in-memory WAV audio to OpenAI (the default) or Qwen
+  and validates note tables.
 - `scribr.deep_learning` trains per-step pitch-sequence models and
   exposes them through `Transcriber`. Shared dataset, target, and
   transcription code lives in `common/`, and each architecture has its
@@ -32,8 +32,8 @@ supervised deep learning approaches, and LLM transcribers:
 - FluidSynth and a General MIDI SoundFont (only for audio synthesis)
 
 `uv sync` installs the runtime dependencies (`librosa`, PyTorch, `torchaudio`,
-`numpy`, `scipy`, `mido`, `tfrecord`, `pyfluidsynth`, `mir_eval`,
-`google-genai`, `httpx2`) and the development tools (`pytest`, MLflow, Optuna,
+`numpy`, `scipy`, `mido`, `tfrecord`, `pyfluidsynth`, `mir_eval`, `httpx2`)
+and the development tools (`pytest`, MLflow, Optuna,
 `onnx`, `onnxruntime`). TensorFlow is not required.
 
 ### 1. Install dependencies
@@ -358,7 +358,7 @@ and the Basic Pitch transfer-learning experiment lives in
 shared training infrastructure. The algorithmic approach is implemented by
 `AlgorithmicTranscriber`; see [`experiments/algorithmic`](experiments/algorithmic/README.md) for evaluation and a
 direct comparison with the human baseline. `LLMTranscriber` uses
-Qwen or Gemini audio input and the shared CSV-like note-table format; see
+Qwen or OpenAI audio input and the shared CSV-like note-table format; see
 [`experiments/llm`](experiments/llm/README.md) for credentials, caching, evaluation limits, and offline
 tests. LLM prompt development uses immutable versions on the validation split,
 preserves each run, and compares saved outputs offline; see

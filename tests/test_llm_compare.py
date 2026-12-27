@@ -61,7 +61,7 @@ def _saved_run(
     )
     manifest = Manifest("llm_validation", None, spec, tuple(examples))
     setup = {
-        "provider": "gemini",
+        "provider": "openai",
         "model": model,
         "generation_options": {"temperature": 0},
         "prompt_version": version,

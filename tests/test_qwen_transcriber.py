@@ -20,6 +20,7 @@ _AUDIO = np.full(200, 0.25, dtype=np.float32)
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("QWEN_API_KEY", raising=False)
     monkeypatch.delenv("QWEN_BASE_URL", raising=False)
     monkeypatch.setattr(qwen.time, "sleep", MagicMock())
@@ -207,10 +208,10 @@ def test_invalid_table_is_repaired_within_same_budget() -> None:
     )
 
 
-def test_qwen_key_is_not_replaced_by_gemini_key(
+def test_qwen_key_is_not_replaced_by_openai_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("LLM_API_KEY", "offline-gemini-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-openai-key")
     with pytest.raises(ValueError, match="QWEN_API_KEY"):
         LLMTranscriber(_config()).transcribe(_AUDIO, 100, 120)
 
@@ -326,12 +327,12 @@ def test_invalid_silence_threshold(threshold: float) -> None:
 
 def test_provider_and_region_separate_cache_entries(tmp_path: Path) -> None:
     qwen_transcriber = LLMTranscriber(_config(), cache_dir=tmp_path)
-    gemini = LLMTranscriber(
-        LLMConfig(model="test-model", provider="gemini"), cache_dir=tmp_path
+    openai = LLMTranscriber(
+        LLMConfig(model="test-model", provider="openai"), cache_dir=tmp_path
     )
     assert qwen_transcriber.cache.path(
         b"audio", "prompt"
-    ) != gemini.cache.path(b"audio", "prompt")
+    ) != openai.cache.path(b"audio", "prompt")
     another = LLMTranscriber(
         LLMConfig(
             model="qwen3.8-omni-flash",
