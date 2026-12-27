@@ -1,8 +1,8 @@
-"""Offline tests for Gemini audio encoding, tables, retries, and caching."""
+"""Offline tests for audio encoding, tables, retries, and caching."""
 
 import base64
 import io
-import json
+import wave
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -10,8 +10,6 @@ from unittest.mock import MagicMock
 import httpx2
 import numpy as np
 import pytest
-from google.genai import Client as SDKClient
-from google.genai import errors, types
 
 from scribr.llm import LLMConfig, LLMTranscriber, LLMTranscriptionError
 from scribr.llm import transcriber as implementation
@@ -29,11 +27,9 @@ _AUDIO = np.full(200, 0.25, dtype=np.float32)
 def offline(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """Prevent any test from creating a real provider client or sleeping."""
     constructor = MagicMock()
-    monkeypatch.setattr(implementation.genai, "Client", constructor)
+    monkeypatch.setattr(implementation.httpx2, "Client", constructor)
     monkeypatch.setattr(implementation.time, "sleep", MagicMock())
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("SCRIBR_LLM_MODEL", raising=False)
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("QWEN_API_KEY", raising=False)
@@ -41,28 +37,43 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     return constructor
 
 
-def _response(
+def _payload(
     text: str = _TABLE,
-    reason: types.FinishReason = types.FinishReason.STOP,
     *,
-    prompt_tokens: int | None = None,
-) -> types.GenerateContentResponse:
-    return types.GenerateContentResponse(
-        candidates=[
-            types.Candidate(
-                finish_reason=reason,
-                content=types.Content(parts=[types.Part(text=text)]),
-            )
+    status: str = "completed",
+    prompt_tokens: object = None,
+) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "status": status,
+        "output": [
+            {
+                "type": "message",
+                "content": [{"type": "output_text", "text": text}],
+            }
         ],
-        usage_metadata=types.GenerateContentResponseUsageMetadata(
-            prompt_token_count=prompt_tokens
+    }
+    if prompt_tokens is not None:
+        payload["usage"] = {"input_tokens": prompt_tokens}
+    return payload
+
+
+def _answer(
+    text: str = _TABLE,
+    *,
+    status: str = "completed",
+    prompt_tokens: object = None,
+) -> httpx2.Response:
+    return httpx2.Response(
+        200,
+        json=_payload(
+            text, status=status, prompt_tokens=prompt_tokens
         ),
     )
 
 
 def _client() -> MagicMock:
     client = MagicMock()
-    client.models.generate_content.return_value = _response()
+    client.post.return_value = _answer()
     return client
 
 
@@ -70,7 +81,7 @@ def _config(**kwargs: object) -> LLMConfig:
     return replace(
         LLMConfig(
             model="test-audio-model",
-            provider="gemini",
+            provider="openai",
             min_interval_seconds=0,
         ),
         **kwargs,
@@ -80,8 +91,6 @@ def _config(**kwargs: object) -> LLMConfig:
 def test_protocol_and_inline_audio_without_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import wave
-
     monkeypatch.chdir(tmp_path)
     client = _client()
     transcriber: Transcriber = LLMTranscriber(_config(), client=client)
@@ -91,22 +100,22 @@ def test_protocol_and_inline_audio_without_files(
             Note(60, 1, 1.5),
         )
     )
-    request = client.models.generate_content.call_args.kwargs
-    assert request["model"] == "test-audio-model"
-    prompt, part = request["contents"]
-    assert "120 BPM" in prompt and "4 beats" in prompt
-    assert "C4, 0.25, 0.75" not in prompt
-    assert part.inline_data.mime_type == "audio/wav"
-    with wave.open(io.BytesIO(part.inline_data.data), "rb") as wav:
+    body = client.post.call_args.kwargs["json"]
+    assert body["model"] == "test-audio-model"
+    prompt, audio = body["input"][0]["content"]
+    assert "120 BPM" in prompt["text"] and "4 beats" in prompt["text"]
+    assert "C4, 0.25, 0.75" not in prompt["text"]
+    assert audio["audio_url"].startswith("data:audio/wav;base64,")
+    wav = base64.b64decode(audio["audio_url"].split(",", 1)[1])
+    with wave.open(io.BytesIO(wav), "rb") as file:
         assert (
-            wav.getframerate(),
-            wav.getnchannels(),
-            wav.getsampwidth(),
+            file.getframerate(),
+            file.getnchannels(),
+            file.getsampwidth(),
         ) == (100, 1, 2)
         assert (
-            np.frombuffer(wav.readframes(200), "<i2").tolist() == [8192] * 200
+            np.frombuffer(file.readframes(200), "<i2").tolist() == [8192] * 200
         )
-    assert request["config"].response_mime_type == "text/plain"
     assert list(tmp_path.iterdir()) == []
 
 
@@ -219,7 +228,7 @@ def test_invalid_audio_never_calls_provider(
     client = _client()
     with pytest.raises(ValueError):
         LLMTranscriber(_config(), client=client).transcribe(audio, rate, tempo)
-    client.models.generate_content.assert_not_called()
+    client.post.assert_not_called()
 
 
 def test_inline_size_guard(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -233,24 +242,24 @@ def test_inline_size_guard(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_model_and_key_are_required_for_live_requests() -> None:
     with pytest.raises(ValueError, match="SCRIBR_LLM_MODEL"):
         LLMTranscriber().transcribe(_AUDIO, 100, 120)
-    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         LLMTranscriber(_config()).transcribe(_AUDIO, 100, 120)
 
 
-def test_env_config_sdk_retry_budget_and_owned_client_close(
+def test_env_config_and_owned_client_close(
     monkeypatch: pytest.MonkeyPatch, offline: MagicMock
 ) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "offline-test-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-test-key")
     monkeypatch.setenv("SCRIBR_LLM_MODEL", "env-model")
     offline.return_value = _client()
-    transcriber = LLMTranscriber(LLMConfig(provider="gemini"))
+    transcriber = LLMTranscriber(LLMConfig(provider="openai"))
     assert transcriber.config.model == "env-model"
     transcriber.transcribe(_AUDIO, 100, 120)
     options = offline.call_args.kwargs
-    assert options["api_key"] == "offline-test-key"
-    assert options["vertexai"] is False
-    assert options["http_options"].retry_options.attempts == 1
-    assert options["http_options"].timeout == 60_000
+    assert options["base_url"] == "https://api.openai.com/v1/"
+    assert options["headers"] == {"Authorization": "Bearer offline-test-key"}
+    assert options["timeout"] == 60.0
+    assert options["follow_redirects"] is False
     transcriber.close()
     offline.return_value.close.assert_called_once()
     transcriber.close()
@@ -275,100 +284,27 @@ def test_invalid_configuration(kwargs: dict[str, object]) -> None:
         _config(**kwargs)
 
 
-def test_generic_environment_names_take_precedence(
-    monkeypatch: pytest.MonkeyPatch, offline: MagicMock
+def test_llm_model_takes_precedence_over_scribr_fallback(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("LLM_API_KEY", "new-offline-key")
-    monkeypatch.setenv("GEMINI_API_KEY", "old-offline-key")
     monkeypatch.setenv("LLM_MODEL", "new-model")
     monkeypatch.setenv("SCRIBR_LLM_MODEL", "old-model")
-    offline.return_value = _client()
-    transcriber = LLMTranscriber(LLMConfig(provider="gemini"))
-    assert transcriber.config.model == "new-model"
+    assert LLMConfig(provider="openai").model == "new-model"
     assert (
-        LLMConfig(model="explicit-model", provider="gemini").model
+        LLMConfig(model="explicit-model", provider="openai").model
         == "explicit-model"
     )
-    transcriber.transcribe(_AUDIO, 100, 120)
-    assert offline.call_args.kwargs["api_key"] == "new-offline-key"
-    transcriber.close()
-
-
-def test_empty_generic_key_does_not_reuse_old_key(
-    monkeypatch: pytest.MonkeyPatch, offline: MagicMock
-) -> None:
-    monkeypatch.setenv("LLM_API_KEY", "")
-    monkeypatch.setenv("GEMINI_API_KEY", "old-offline-key")
-    with pytest.raises(ValueError, match="LLM_API_KEY"):
-        LLMTranscriber(_config()).transcribe(_AUDIO, 100, 120)
-    offline.assert_not_called()
 
 
 def test_malformed_then_corrected_table_uses_one_retry_budget() -> None:
     client = _client()
-    client.models.generate_content.side_effect = [
-        _response("bad"),
-        _response(),
-    ]
+    client.post.side_effect = [_answer("bad"), _answer()]
     transcriber = LLMTranscriber(_config(), client=client)
     assert len(transcriber.transcribe(_AUDIO, 100, 120)) == 2
     assert transcriber.api_calls == 2
-    assert (
-        "previous response was invalid"
-        in client.models.generate_content.call_args.kwargs["contents"][0]
-    )
-
-
-@pytest.mark.parametrize(
-    "model", ["gemini-3.5-flash-lite", "gemini-4-hydrogen"]
-)
-def test_sdk_serializes_inline_audio_without_network(model: str) -> None:
-    requests = []
-
-    def respond(request: httpx2.Request) -> httpx2.Response:
-        requests.append(request)
-        return httpx2.Response(
-            200,
-            json={
-                "candidates": [
-                    {
-                        "finishReason": "STOP",
-                        "content": {
-                            "role": "model",
-                            "parts": [{"text": _TABLE}],
-                        },
-                    }
-                ],
-            },
-        )
-
-    # Exercise real SDK serialization with an in-process HTTP transport.
-    with (
-        httpx2.Client(transport=httpx2.MockTransport(respond)) as transport,
-        SDKClient(
-            api_key="offline-key",
-            vertexai=False,
-            http_options=types.HttpOptions(httpx_client=transport),
-        ) as sdk,
-    ):
-        result = LLMTranscriber(
-            _config(model=model), client=sdk
-        ).transcribe(_AUDIO, 100, 120)
-    assert len(result) == 2
-    assert len(requests) == 1
-    payload = json.loads(requests[0].content)
-    assert (
-        payload["contents"][0]["parts"][1]["inlineData"]["mime_type"]
-        == "audio/wav"
-    )
-    inline_data = payload["contents"][0]["parts"][1]["inlineData"]["data"]
-    # The SDK can emit URL-safe base64; both alphabets must decode intact.
-    encoded_wav = base64.b64decode(inline_data, altchars=b"-_", validate=True)
-    assert encoded_wav == encode_wav(_AUDIO, 100)
-    assert payload["generationConfig"]["responseMimeType"] == "text/plain"
-    # Gemini 3 and 4 do not support an explicit candidate count.
-    assert "candidateCount" not in payload["generationConfig"]
-    assert "offline-key" not in requests[0].content.decode()
+    second_body = client.post.call_args_list[1].kwargs["json"]
+    second_prompt = second_body["input"][0]["content"][0]["text"]
+    assert "previous response was invalid" in second_prompt
 
 
 @pytest.mark.parametrize(
@@ -382,7 +318,7 @@ def test_transport_failure_then_success(
     failure: httpx2.TransportError,
 ) -> None:
     client = _client()
-    client.models.generate_content.side_effect = [failure, _response()]
+    client.post.side_effect = [failure, _answer()]
     transcriber = LLMTranscriber(_config(), client=client)
     assert len(transcriber.transcribe(_AUDIO, 100, 120)) == 2
     assert transcriber.api_calls == 2
@@ -391,9 +327,9 @@ def test_transport_failure_then_success(
 @pytest.mark.parametrize("code", [408, 429, 500, 502, 503, 504])
 def test_transient_http_failure_then_success(code: int) -> None:
     client = _client()
-    client.models.generate_content.side_effect = [
-        errors.APIError(code, {}),
-        _response(),
+    client.post.side_effect = [
+        httpx2.Response(code, json={"error": "offline"}),
+        _answer(),
     ]
     transcriber = LLMTranscriber(_config(), client=client)
     assert len(transcriber.transcribe(_AUDIO, 100, 120)) == 2
@@ -404,30 +340,38 @@ def test_transient_http_failure_then_success(code: int) -> None:
 @pytest.mark.parametrize("code", [400, 401, 403, 404])
 def test_permanent_failure_does_not_retry_or_expose_payload(code: int) -> None:
     client = _client()
-    client.models.generate_content.side_effect = errors.APIError(
-        code, {"message": "secret-payload"}
+    client.post.return_value = httpx2.Response(
+        code, json={"message": "secret-payload"}
     )
     with pytest.raises(LLMTranscriptionError, match=f"HTTP {code}") as failure:
         LLMTranscriber(_config(), client=client).transcribe(_AUDIO, 100, 120)
     assert "secret-payload" not in str(failure.value)
-    assert client.models.generate_content.call_count == 1
+    assert client.post.call_count == 1
 
 
 @pytest.mark.parametrize(
-    "response",
+    "payload",
     [
-        _response(""),
-        _response(_TABLE, types.FinishReason.MAX_TOKENS),
-        _response(_TABLE, types.FinishReason.SAFETY),
-        types.GenerateContentResponse(),
-        _response("not a table"),
+        _payload(""),
+        _payload(_TABLE, status="incomplete"),
+        {
+            "status": "completed",
+            "output": [
+                {
+                    "type": "message",
+                    "content": [{"type": "refusal", "refusal": _TABLE}],
+                }
+            ],
+        },
+        {},
+        _payload("not a table"),
     ],
 )
 def test_failed_responses_never_score_as_silence(
-    response: types.GenerateContentResponse, tmp_path: Path
+    payload: dict[str, object], tmp_path: Path
 ) -> None:
     client = _client()
-    client.models.generate_content.return_value = response
+    client.post.return_value = httpx2.Response(200, json=payload)
     transcriber = LLMTranscriber(
         _config(max_attempts=2), client=client, cache_dir=tmp_path
     )
@@ -455,7 +399,7 @@ def test_cache_replays_without_key_and_reuses_raw_unquantized_table(
     tmp_path: Path, offline: MagicMock
 ) -> None:
     client = _client()
-    client.models.generate_content.return_value = _response("C4, .38, .88")
+    client.post.return_value = _answer("C4, .38, .88")
     first = LLMTranscriber(_config(), client=client, cache_dir=tmp_path)
     assert first.transcribe(_AUDIO, 100, 120).notes == (Note(60, 0.5, 1),)
     first.close()
@@ -484,7 +428,7 @@ def test_model_audio_tempo_and_output_budget_separate_cache_entries(
         LLMTranscriber(config, client=client, cache_dir=tmp_path).transcribe(
             audio, 100, tempo
         )
-    assert client.models.generate_content.call_count == 5
+    assert client.post.call_count == 5
     assert len(list(tmp_path.glob("*.txt"))) == 5
 
 
@@ -504,9 +448,9 @@ def test_corrupted_cache_is_replaced_after_valid_response(
 
 def test_attempt_records_keep_rejected_text_usage_and_repair_prompt() -> None:
     client = _client()
-    client.models.generate_content.side_effect = [
-        _response("invalid table", prompt_tokens=11),
-        _response(prompt_tokens=17),
+    client.post.side_effect = [
+        _answer("invalid table", prompt_tokens=11),
+        _answer(prompt_tokens=17),
     ]
     transcriber = LLMTranscriber(_config(), client=client)
     melody = transcriber.transcribe(_AUDIO, 100, 120)
@@ -521,10 +465,10 @@ def test_attempt_records_keep_rejected_text_usage_and_repair_prompt() -> None:
     assert first.raw_response == "invalid table"
     assert first.status == "invalid"
     assert first.invalid_reason
-    assert (
-        second.prompt
-        == client.models.generate_content.call_args.kwargs["contents"][0]
-    )
+    second_prompt = client.post.call_args_list[1].kwargs["json"]["input"][0][
+        "content"
+    ][0]["text"]
+    assert second.prompt == second_prompt
     assert "previous response was invalid" in second.prompt
     assert (
         record.api_elapsed_seconds
@@ -534,9 +478,9 @@ def test_attempt_records_keep_rejected_text_usage_and_repair_prompt() -> None:
 
 def test_partial_usage_is_not_estimated_after_retry() -> None:
     client = _client()
-    client.models.generate_content.side_effect = [
-        _response("invalid table"),
-        _response(prompt_tokens=17),
+    client.post.side_effect = [
+        _answer("invalid table"),
+        _answer(prompt_tokens=17),
     ]
     transcriber = LLMTranscriber(_config(), client=client)
     transcriber.transcribe(_AUDIO, 100, 120)
@@ -551,9 +495,7 @@ def test_cached_usage_is_historical_and_does_not_call_provider(
     tmp_path: Path, offline: MagicMock, tokens: int | None
 ) -> None:
     client = _client()
-    client.models.generate_content.return_value = _response(
-        prompt_tokens=tokens
-    )
+    client.post.return_value = _answer(prompt_tokens=tokens)
     transcriber = LLMTranscriber(_config(), client=client, cache_dir=tmp_path)
     melody = transcriber.transcribe(_AUDIO, 100, 120)
     original_time = transcriber.last_record.api_elapsed_seconds
@@ -578,7 +520,7 @@ def test_legacy_or_corrupt_cache_metadata_never_triggers_request(
     tmp_path: Path, offline: MagicMock, sidecar: str | None
 ) -> None:
     transcriber = LLMTranscriber(_config(), cache_dir=tmp_path)
-    prompt = transcription_prompt(120, 4, provider="gemini")
+    prompt = transcription_prompt(120, 4, provider="openai")
     path = transcriber.cache.path(encode_wav(_AUDIO, 100), prompt)
     path.write_text(_TABLE)
     if sidecar is not None:
@@ -596,8 +538,8 @@ def test_blocked_answer_retains_text_and_usage_without_caching(
     tmp_path: Path,
 ) -> None:
     client = _client()
-    client.models.generate_content.return_value = _response(
-        "C4, 0", types.FinishReason.MAX_TOKENS, prompt_tokens=7
+    client.post.return_value = _answer(
+        "C4, 0", status="incomplete", prompt_tokens=7
     )
     transcriber = LLMTranscriber(
         _config(max_attempts=1), client=client, cache_dir=tmp_path
@@ -615,8 +557,8 @@ def test_blocked_answer_retains_text_and_usage_without_caching(
 
 def test_request_failure_record_excludes_provider_error_payload() -> None:
     client = _client()
-    client.models.generate_content.side_effect = errors.APIError(
-        403, {"message": "sensitive-request-data"}
+    client.post.return_value = httpx2.Response(
+        403, json={"message": "sensitive-request-data"}
     )
     transcriber = LLMTranscriber(_config(), client=client)
     with pytest.raises(LLMTranscriptionError):
@@ -636,18 +578,21 @@ def test_prompt_observer_runs_before_provider_and_on_cache_hits(
     observed: list[str] = []
     client = _client()
 
-    def respond(**kwargs: object) -> types.GenerateContentResponse:
-        assert observed == [kwargs["contents"][0]]
-        return _response()
+    def respond(
+        _endpoint: str, *, json: dict[str, object]
+    ) -> httpx2.Response:
+        prompt = json["input"][0]["content"][0]["text"]
+        assert observed == [prompt]
+        return _answer()
 
-    client.models.generate_content.side_effect = respond
+    client.post.side_effect = respond
     transcriber = LLMTranscriber(
         _config(), client=client, cache_dir=tmp_path, on_prompt=observed.append
     )
     transcriber.transcribe(_AUDIO, 100, 120)
     transcriber.transcribe(_AUDIO, 100, 120)
     assert len(observed) == 2 and observed[0] == observed[1]
-    assert client.models.generate_content.call_count == 1
+    assert client.post.call_count == 1
 
 
 def test_silence_has_valid_record_without_fabricated_usage() -> None:

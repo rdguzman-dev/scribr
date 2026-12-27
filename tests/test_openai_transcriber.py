@@ -25,8 +25,6 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep provider credentials and sleep out of ordinary tests."""
     for name in (
         "OPENAI_API_KEY",
-        "LLM_API_KEY",
-        "GEMINI_API_KEY",
         "QWEN_API_KEY",
         "QWEN_BASE_URL",
     ):
@@ -209,7 +207,6 @@ def test_openai_key_and_owned_client_configuration(
 def test_openai_key_does_not_fall_back_to_other_provider_keys(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("LLM_API_KEY", "offline-gemini-key")
     monkeypatch.setenv("QWEN_API_KEY", "offline-qwen-key")
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         LLMTranscriber(_config()).transcribe(_AUDIO, 100, 120)
@@ -217,19 +214,19 @@ def test_openai_key_does_not_fall_back_to_other_provider_keys(
 
 def test_provider_and_model_separate_cache_entries(tmp_path: Path) -> None:
     openai = LLMTranscriber(_config(model="shared-model"), cache_dir=tmp_path)
-    gemini = LLMTranscriber(
-        LLMConfig(model="shared-model", provider="gemini"), cache_dir=tmp_path
+    qwen = LLMTranscriber(
+        LLMConfig(model="shared-model", provider="qwen"), cache_dir=tmp_path
     )
     other_model = LLMTranscriber(
         _config(model="other-model"), cache_dir=tmp_path
     )
     paths = {
         transcriber.cache.path(b"audio", "prompt")
-        for transcriber in (openai, gemini, other_model)
+        for transcriber in (openai, qwen, other_model)
     }
     assert len(paths) == 3
 
 
 def test_openai_model_id_requires_openai_provider() -> None:
     with pytest.raises(ValueError, match="OpenAI model IDs"):
-        LLMConfig(model=_MODEL, provider="gemini")
+        LLMConfig(model=_MODEL, provider="qwen")

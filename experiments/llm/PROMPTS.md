@@ -3,9 +3,9 @@
 The registry in `src/scribr/llm/prompts.py` preserves every scored version.
 Create a new ID for a new change; never edit an old scored template or remove
 a losing version. Each variant below changes one instruction relative to `v0`.
-For Qwen and Gemini, the complete provider-specific `v0` text matches the
-earlier implementation byte for byte, including Qwen timing instructions.
-OpenAI uses the base instructions without Qwen's timing suffix.
+For Qwen, the complete provider-specific `v0` text matches the earlier
+implementation byte for byte, including Qwen timing instructions. OpenAI uses
+the base instructions without Qwen's timing suffix.
 
 | Version | Change | Hypothesis |
 | --- | --- | --- |

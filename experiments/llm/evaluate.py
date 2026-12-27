@@ -56,9 +56,6 @@ def _generation_options(config: LLMConfig) -> dict[str, object]:
     options: dict[str, object] = {
         "max_output_tokens": config.max_output_tokens,
         "temperature": None if config.provider == "openai" else 0,
-        "response_mime_type": (
-            "text/plain" if config.provider == "gemini" else None
-        ),
         "stream": config.provider == "qwen",
     }
     if config.provider == "openai":
@@ -93,7 +90,7 @@ def main() -> None:
         "--model", help="override LLM_MODEL or SCRIBR_LLM_MODEL"
     )
     parser.add_argument(
-        "--provider", choices=("gemini", "openai", "qwen"), default="openai"
+        "--provider", choices=("openai", "qwen"), default="openai"
     )
     parser.add_argument("--base-url", help="override QWEN_BASE_URL")
     parser.add_argument("--unquantized", action="store_true")
@@ -230,7 +227,6 @@ def main() -> None:
             },
         },
         package_versions={
-            "google-genai": importlib.metadata.version("google-genai"),
             "numpy": np.__version__,
             "httpx2": importlib.metadata.version("httpx2"),
         },

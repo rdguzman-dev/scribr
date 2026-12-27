@@ -10,7 +10,6 @@ from unittest.mock import MagicMock
 import httpx2
 import numpy as np
 import pytest
-from google.genai import errors, types
 
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.spec import DatasetSpec, ExperimentSpec, SynthesisSpec
@@ -22,26 +21,36 @@ from scribr.synthesis import Instrument
 from scribr.wav import write_wav
 
 
+def _answer(
+    text: str = "A4, 0, 1",
+    *,
+    status: str = "completed",
+    prompt_tokens: object = None,
+) -> httpx2.Response:
+    payload: dict[str, object] = {
+        "status": status,
+        "output": [
+            {
+                "type": "message",
+                "content": [{"type": "output_text", "text": text}],
+            }
+        ],
+    }
+    if prompt_tokens is not None:
+        payload["usage"] = {"input_tokens": prompt_tokens}
+    return httpx2.Response(200, json=payload)
+
+
 @pytest.fixture
 def provider(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     client = MagicMock()
-    client.models.generate_content.return_value = (
-        types.GenerateContentResponse(
-            candidates=[
-                types.Candidate(
-                    finish_reason=types.FinishReason.STOP,
-                    content=types.Content(parts=[types.Part(text="A4, 0, 1")]),
-                )
-            ],
-        )
-    )
+    client.post.return_value = _answer()
     monkeypatch.setattr(
-        implementation.genai, "Client", MagicMock(return_value=client)
+        implementation.httpx2, "Client", MagicMock(return_value=client)
     )
     monkeypatch.setattr(implementation.time, "sleep", MagicMock())
-    monkeypatch.setenv("GEMINI_API_KEY", "offline-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-key")
     monkeypatch.setenv("SCRIBR_LLM_MODEL", "offline-model")
     return client
 
@@ -85,7 +94,7 @@ def _run(
     source: Path,
     output: Path,
     *extra: str,
-    provider: str | None = "gemini",
+    provider: str | None = "openai",
 ) -> None:
     args = [
         "evaluate",
@@ -112,11 +121,11 @@ def test_manifest_default_cap_shared_scores_and_provenance(
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
     manifest = _manifest(source)
-    # The unselected example must not be opened or sent to Gemini.
+    # The unselected example must not be opened or sent to the provider.
     (source / "4.wav").unlink()
     _run(monkeypatch, source, output)
     report = json.loads((_latest_run(output) / "report.json").read_text())
-    assert report["experiment"] == "llm_gemini"
+    assert report["experiment"] == "llm_openai"
     assert report["overall"]["F-measure_no_offset"] == 1
     assert report["overall"]["F-measure"] == 1
     assert report["metadata"]["num_examples"] == 4
@@ -125,7 +134,7 @@ def test_manifest_default_cap_shared_scores_and_provenance(
         example.id for example in manifest.examples[:4]
     ]
     assert report["parameters"]["model"] == "offline-model"
-    assert "google-genai" in report["metadata"]["package_versions"]
+    assert "httpx2" in report["metadata"]["package_versions"]
     assert len(list((_latest_run(output) / "predictions").glob("*.txt"))) == 4
     assert (_latest_run(output) / "report.md").is_file()
     assert (
@@ -134,11 +143,11 @@ def test_manifest_default_cap_shared_scores_and_provenance(
     # Identical audio is deliberately shared by these fixtures.
     assert (report["llm"]["api_calls"], report["llm"]["cache_hits"]) == (1, 3)
     provider.close.assert_called_once()
-    monkeypatch.delenv("GEMINI_API_KEY")
+    monkeypatch.delenv("OPENAI_API_KEY")
     _run(monkeypatch, source, output)
     rerun = json.loads((_latest_run(output) / "report.json").read_text())
     assert (rerun["llm"]["api_calls"], rerun["llm"]["cache_hits"]) == (0, 4)
-    assert provider.models.generate_content.call_count == 1
+    assert provider.post.call_count == 1
 
 
 def test_custom_cap_and_disabled_cache(
@@ -159,7 +168,7 @@ def test_custom_cap_and_disabled_cache(
     assert report["metadata"]["num_examples"] == 2
     assert report["parameters"]["quantize"] is False
     assert report["llm"]["cache_enabled"] is False
-    assert provider.models.generate_content.call_count == 2
+    assert provider.post.call_count == 2
     assert not (output / "responses").exists()
 
 
@@ -178,7 +187,7 @@ def test_config_is_capped_before_materialization(
         [
             "evaluate",
             "--provider",
-            "gemini",
+            "openai",
             "--config",
             str(config_path),
             "--max-examples",
@@ -200,7 +209,7 @@ def test_bad_manifest_hash_fails_before_api(
     (source / "0.wav").write_bytes(b"edited")
     with pytest.raises(ValueError, match="hash mismatch"):
         _run(monkeypatch, source, tmp_path / "output")
-    provider.models.generate_content.assert_not_called()
+    provider.post.assert_not_called()
     assert not (tmp_path / "output" / "report.json").exists()
 
 
@@ -209,9 +218,7 @@ def test_all_invalid_answers_are_scored_and_write_complete_reports(
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
     _manifest(source)
-    provider.models.generate_content.return_value = (
-        types.GenerateContentResponse()
-    )
+    provider.post.return_value = _answer("")
     with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output, "--max-attempts", "1")
     report = json.loads((_latest_run(output) / "report.json").read_text())
@@ -221,7 +228,7 @@ def test_all_invalid_answers_are_scored_and_write_complete_reports(
     assert report["llm"]["invalid_count"] == 4
     assert len(records["examples"]) == 4
     assert all(entry["prediction"] is None for entry in records["examples"])
-    assert provider.models.generate_content.call_count == 4
+    assert provider.post.call_count == 4
     provider.close.assert_called_once()
 
 
@@ -358,7 +365,6 @@ def test_openai_cli_saves_bounded_run_records_and_reports(
     assert records["setup"]["generation_options"] == {
         "max_output_tokens": 1234,
         "temperature": None,
-        "response_mime_type": None,
         "stream": False,
         "reasoning_effort": "medium",
         "store": False,
@@ -396,22 +402,6 @@ def test_nonpositive_limit_is_rejected(
         experiment.main()
 
 
-def _response(
-    text: str, tokens: int | None = None
-) -> types.GenerateContentResponse:
-    return types.GenerateContentResponse(
-        candidates=[
-            types.Candidate(
-                finish_reason=types.FinishReason.STOP,
-                content=types.Content(parts=[types.Part(text=text)]),
-            )
-        ],
-        usage_metadata=types.GenerateContentResponseUsageMetadata(
-            prompt_token_count=tokens
-        ),
-    )
-
-
 def test_invalid_and_failed_examples_continue_without_biasing_mean(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -420,12 +410,12 @@ def test_invalid_and_failed_examples_continue_without_biasing_mean(
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
     _manifest(source, 3)
-    provider.models.generate_content.side_effect = [
-        _response("bad first attempt", 10),
-        _response("bad second attempt", 12),
-        errors.APIError(503, {"message": "sensitive provider body"}),
-        errors.APIError(503, {"message": "sensitive provider body"}),
-        _response("A4, 0, 1", 15),
+    provider.post.side_effect = [
+        _answer("bad first attempt", prompt_tokens=10),
+        _answer("bad second attempt", prompt_tokens=12),
+        httpx2.Response(503, json={"error": "sensitive provider body"}),
+        httpx2.Response(503, json={"error": "sensitive provider body"}),
+        _answer("A4, 0, 1", prompt_tokens=15),
     ]
     with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output, "--no-cache", "--max-attempts", "2")
@@ -461,7 +451,7 @@ def test_invalid_and_failed_examples_continue_without_biasing_mean(
         "sensitive provider body"
         not in (_latest_run(output) / "responses.json").read_text()
     )
-    assert provider.models.generate_content.call_count == 5
+    assert provider.post.call_count == 5
     printed = capsys.readouterr().out
     assert "Invalid examples: 2/3" in printed
     for label in ("Primary", "Secondary", "Total time:", "Time per example:"):
@@ -478,22 +468,25 @@ def test_prompt_prints_before_first_request_and_run_records_include_cache_hits(
     manifest = _manifest(source, 3)
     printed_before_request: list[str] = []
 
-    def respond(**kwargs: object) -> types.GenerateContentResponse:
+    def respond(
+        _endpoint: str, *, json: dict[str, object]
+    ) -> httpx2.Response:
+        prompt = json["input"][0]["content"][0]["text"]
         before = capsys.readouterr().out
-        assert kwargs["contents"][0] in before
+        assert prompt in before
         assert before.count("First selected example prompt:") == 1
         printed_before_request.append(before)
-        assert "A4, 0, 1" not in kwargs["contents"][0]
-        return _response("A4, 0, 1", 0)
+        assert "A4, 0, 1" not in prompt
+        return _answer("A4, 0, 1", prompt_tokens=0)
 
-    provider.models.generate_content.side_effect = respond
+    provider.post.side_effect = respond
     _run(monkeypatch, source, output)
     run = json.loads((_latest_run(output) / "responses.json").read_text())
     assert len(printed_before_request) == 1
     assert run["schema_version"] == 1
-    assert run["setup"]["provider"] == "gemini"
+    assert run["setup"]["provider"] == "openai"
     assert run["setup"]["model"] == "offline-model"
-    assert run["setup"]["generation_options"]["temperature"] == 0
+    assert run["setup"]["generation_options"]["temperature"] is None
     assert run["setup"]["prompt_version"] == "v0"
     assert run["setup"]["selected_ids"] == [
         item.id for item in manifest.examples
@@ -518,8 +511,8 @@ def test_prompt_prints_before_first_request_and_run_records_include_cache_hits(
         assert entry["api_elapsed_seconds"] == 0
         assert entry["cached_api_elapsed_seconds"] == first_time
         assert entry["attempts"] == []
-    provider.models.generate_content.side_effect = AssertionError("cache miss")
-    monkeypatch.delenv("GEMINI_API_KEY")
+    provider.post.side_effect = AssertionError("cache miss")
+    monkeypatch.delenv("OPENAI_API_KEY")
     _run(monkeypatch, source, output)
     reused = json.loads((_latest_run(output) / "responses.json").read_text())
     assert reused["summary"]["cache_hits"] == 3
@@ -527,7 +520,7 @@ def test_prompt_prints_before_first_request_and_run_records_include_cache_hits(
     assert reused["summary"]["api_elapsed_seconds"] == 0
     assert reused["summary"]["api_seconds_per_example"] is None
     assert all(entry["prediction"] is not None for entry in reused["examples"])
-    assert provider.models.generate_content.call_count == 1
+    assert provider.post.call_count == 1
     assert "cache reuse" in capsys.readouterr().out
 
 
@@ -538,9 +531,7 @@ def test_valid_silence_is_not_counted_as_invalid(
 ) -> None:
     source, output = tmp_path / "source", tmp_path / "output"
     _manifest(source, 1)
-    provider.models.generate_content.return_value = _response(
-        "pitch, onset, offset"
-    )
+    provider.post.return_value = _answer("pitch, onset, offset")
     with pytest.warns(UserWarning, match="Estimated notes are empty"):
         _run(monkeypatch, source, output)
     run = json.loads((_latest_run(output) / "responses.json").read_text())
@@ -569,7 +560,7 @@ def test_prompt_selection_and_unique_runs_preserve_earlier_evidence(
     assert report["setup"] == records["setup"]
     assert "Count every audible re-attack" in report["setup"]["prompt"]
     assert (first / "responses.json").read_bytes() == original
-    assert provider.models.generate_content.call_count == 2
+    assert provider.post.call_count == 2
 
 
 def test_named_run_cannot_overwrite_previous_results(
@@ -583,7 +574,7 @@ def test_named_run_cannot_overwrite_previous_results(
     with pytest.raises(SystemExit):
         _run(monkeypatch, source, output, "--run-name", "saved")
     assert path.read_bytes() == original
-    assert provider.models.generate_content.call_count == 1
+    assert provider.post.call_count == 1
 
 
 def test_unknown_prompt_is_rejected_before_materialization(
@@ -597,7 +588,7 @@ def test_unknown_prompt_is_rejected_before_materialization(
     with pytest.raises(SystemExit):
         experiment.main()
     materialize.assert_not_called()
-    provider.models.generate_content.assert_not_called()
+    provider.post.assert_not_called()
 
 
 def test_prompt_development_config_uses_seeded_validation() -> None:
@@ -628,7 +619,7 @@ def test_default_evaluation_uses_a_separate_validation_input_root(
     monkeypatch.setattr(experiment, "materialize", materialize)
     monkeypatch.setattr(experiment, "_DIR", tmp_path)
     monkeypatch.setattr(
-        sys, "argv", ["evaluate", "--provider", "gemini"]
+        sys, "argv", ["evaluate", "--provider", "openai"]
     )
     experiment.main()
     assert materialize.call_args.args[0].dataset == spec.dataset
@@ -644,7 +635,7 @@ def test_rescore_saved_run_uses_a_subset_without_new_requests(
     manifest = _manifest(source)
     _run(monkeypatch, source, output)
     run = _latest_run(output)
-    calls = provider.models.generate_content.call_count
+    calls = provider.post.call_count
     subset = replace(manifest, examples=manifest.examples[:3])
     subset.save(source / "subset.json")
     rescored = tmp_path / "rescored"
@@ -655,7 +646,7 @@ def test_rescore_saved_run_uses_a_subset_without_new_requests(
 
     report = json.loads(json_path.read_text())
     assert report["metadata"]["num_examples"] == 3
-    assert report["experiment"] == "llm_gemini"
+    assert report["experiment"] == "llm_openai"
     assert report["llm"]["selected_ids"] == [
         example.id for example in subset.examples
     ]
@@ -664,7 +655,7 @@ def test_rescore_saved_run_uses_a_subset_without_new_requests(
     assert report["source"]["rescored_from"]
     assert markdown_path.is_file()
     assert len(list((rescored / "predictions").glob("*.txt"))) == 3
-    assert provider.models.generate_content.call_count == calls
+    assert provider.post.call_count == calls
 
 
 def test_rescore_rejects_unsupported_record_schema(

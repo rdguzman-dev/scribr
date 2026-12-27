@@ -6,13 +6,10 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx2
 import numpy as np
-from google import genai
-from google.genai import errors, types
 
 from scribr.representation import Melody
 from scribr.transcription import validate_transcription_inputs
@@ -55,7 +52,7 @@ class LLMConfig:
         min_interval_seconds: Minimum interval between API request starts.
         retry_delay_seconds: Initial exponential backoff, capped at 60 s.
         max_output_tokens: Output budget; truncated responses are rejected.
-        provider: `qwen`, `gemini`, or `openai`; defaults to OpenAI.
+        provider: `qwen` or `openai`; defaults to OpenAI.
         qwen_base_url: Regional Qwen endpoint, defaulting to `QWEN_BASE_URL`.
         trim_leading_silence: Crop leading samples below `silence_threshold`,
             then restore their duration in the returned note times.
@@ -79,8 +76,8 @@ class LLMConfig:
 
     def __post_init__(self) -> None:
         get_prompt_version(self.prompt_version)
-        if self.provider not in ("gemini", "openai", "qwen"):
-            raise ValueError("provider must be gemini, openai, or qwen")
+        if self.provider not in ("openai", "qwen"):
+            raise ValueError("provider must be openai or qwen")
 
         if self.provider == "qwen":
             base_url = self.qwen_base_url or os.getenv("QWEN_BASE_URL")
@@ -127,8 +124,6 @@ class LLMConfig:
 
         if model and model.startswith("qwen") and self.provider != "qwen":
             raise ValueError("Qwen model IDs require provider='qwen'")
-        if model and model.startswith("gemini") and self.provider != "gemini":
-            raise ValueError("Gemini model IDs require provider='gemini'")
         if model and model.startswith("gpt-") and self.provider != "openai":
             raise ValueError("OpenAI model IDs require provider='openai'")
 
@@ -167,8 +162,7 @@ class LLMTranscriber:
     """Implement `Transcriber` using inline WAV audio and LLM note tables.
 
     OpenAI is the default provider and uses `OPENAI_API_KEY` with the Responses
-    API. Qwen uses `QWEN_API_KEY` with `QWEN_BASE_URL`. Gemini reads
-    `LLM_API_KEY`, falling back to `GEMINI_API_KEY`. Silence and valid cached
+    API. Qwen uses `QWEN_API_KEY` with `QWEN_BASE_URL`. Silence and valid cached
     responses need no credentials. Failures raise an error and leave diagnostics
     in `last_record`; the evaluation harness decides how to score them.
     """
@@ -178,7 +172,7 @@ class LLMTranscriber:
         config: LLMConfig | None = None,
         *,
         cache_dir: str | Path | None = None,
-        client: genai.Client | httpx2.Client | None = None,
+        client: httpx2.Client | None = None,
         on_prompt: Callable[[str], None] | None = None,
     ) -> None:
         """Configure transcription, optionally injecting an offline client.
@@ -295,7 +289,6 @@ class LLMTranscriber:
 
         client = self._get_client()
         provider_name = {
-            "gemini": "Gemini",
             "openai": "OpenAI",
             "qwen": "Qwen",
         }[self.config.provider]
@@ -317,7 +310,7 @@ class LLMTranscriber:
                     quantize=self.config.quantize,
                     time_origin_beats=time_origin,
                 )
-            except (errors.APIError, OpenAIAPIError, QwenAPIError) as error:
+            except (OpenAIAPIError, QwenAPIError) as error:
                 # Provider payloads can contain request data; omit them.
                 request.invalid_reason = (
                     f"{provider_name} request failed (HTTP {error.code})"
@@ -414,7 +407,7 @@ class LLMTranscriber:
 
     def _request_text(
         self,
-        client: genai.Client | httpx2.Client,
+        client: httpx2.Client,
         model: str,
         prompt: str,
         wav: bytes,
@@ -422,8 +415,8 @@ class LLMTranscriber:
     ) -> str:
         """Run one provider attempt and return its response text."""
         if self.config.provider == "qwen":
-            text = generate_qwen_note_table(
-                cast(httpx2.Client, client),
+            return generate_qwen_note_table(
+                client,
                 model,
                 prompt,
                 wav,
@@ -431,47 +424,17 @@ class LLMTranscriber:
                 timeout_seconds=self.config.timeout_seconds,
                 record=record,
             )
-            return text
 
-        if self.config.provider == "openai":
-            return generate_openai_note_table(
-                cast(httpx2.Client, client),
-                model,
-                prompt,
-                wav,
-                max_output_tokens=self.config.max_output_tokens,
-                record=record,
-            )
-
-        response = cast(genai.Client, client).models.generate_content(
-            model=model,
-            contents=[
-                prompt,
-                types.Part.from_bytes(data=wav, mime_type="audio/wav"),
-            ],
-            config=types.GenerateContentConfig(
-                temperature=0,
-                max_output_tokens=self.config.max_output_tokens,
-                response_mime_type="text/plain",
-            ),
-        )
-        raw_response, text = self._response_text(response)
-        record.raw_response = raw_response
-
-        usage = response.usage_metadata
-        record.capture_usage(
-            usage.prompt_token_count if usage is not None else None
+        return generate_openai_note_table(
+            client,
+            model,
+            prompt,
+            wav,
+            max_output_tokens=self.config.max_output_tokens,
+            record=record,
         )
 
-        if text is None:
-            raise ValueError(
-                "model response was blocked, absent, or truncated"
-            )
-        if not text.strip():
-            raise ValueError("model did not return a note table")
-        return text
-
-    def _get_client(self) -> genai.Client | httpx2.Client:
+    def _get_client(self) -> httpx2.Client:
         if self._client is None:
             if self.config.provider == "qwen":
                 api_key = os.getenv("QWEN_API_KEY")
@@ -491,10 +454,7 @@ class LLMTranscriber:
                     timeout=self.config.timeout_seconds,
                     follow_redirects=False,
                 )
-                self._owns_client = True
-                return self._client
-
-            if self.config.provider == "openai":
+            else:
                 api_key = os.getenv("OPENAI_API_KEY")
                 if not api_key or not api_key.strip():
                     raise ValueError(
@@ -506,25 +466,6 @@ class LLMTranscriber:
                     timeout=self.config.timeout_seconds,
                     follow_redirects=False,
                 )
-                self._owns_client = True
-                return self._client
-
-            api_key = os.getenv("LLM_API_KEY", os.getenv("GEMINI_API_KEY"))
-            if not api_key or not api_key.strip():
-                raise ValueError(
-                    "set LLM_API_KEY or GEMINI_API_KEY before making "
-                    "uncached requests"
-                )
-
-            self._client = genai.Client(
-                api_key=api_key,
-                vertexai=False,
-                http_options=types.HttpOptions(
-                    timeout=math.ceil(self.config.timeout_seconds * 1000),
-                    # Use one budget for transport and format repairs.
-                    retry_options=types.HttpRetryOptions(attempts=1),
-                ),
-            )
             self._owns_client = True
         return self._client
 
@@ -536,22 +477,3 @@ class LLMTranscriber:
             if remaining > 0:
                 time.sleep(remaining)
         self._last_request = time.monotonic()
-
-    @staticmethod
-    def _response_text(
-        response: types.GenerateContentResponse,
-    ) -> tuple[str, str | None]:
-        """Return Gemini's raw answer text and its completed text, if any."""
-        candidates = response.candidates or []
-        content = candidates[0].content if candidates else None
-        parts = content.parts if content is not None else []
-
-        raw_text = "".join(
-            part.text or "" for part in parts or [] if not part.thought
-        )
-        if (
-            len(candidates) != 1
-            or candidates[0].finish_reason != types.FinishReason.STOP
-        ):
-            return raw_text, None
-        return raw_text, raw_text
