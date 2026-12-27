@@ -1,7 +1,7 @@
 """The inference contract shared by all transcription approaches.
 
 `Transcriber` is the seam between an approach and everything that
-consumes it (evaluation, demos, future tooling). The contract fixes the
+consumes it (evaluation, future tooling). The contract fixes the
 audio format and the output type so that the algorithmic, deep learning,
 and LLM approaches stay interchangeable.
 """

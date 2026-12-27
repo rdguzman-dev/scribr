@@ -26,5 +26,12 @@ experiments/llm/artifacts/
 !.env.example
 .scribr-llm-cache/
 
-# Local IDE configuration
+# Local IDE and OS files
 .idea/
+.DS_Store
+
+# Local SoundFonts
+*.sf2
+
+# Generated human-baseline figures
+experiments/human_baseline/artifacts/error-overlays/
