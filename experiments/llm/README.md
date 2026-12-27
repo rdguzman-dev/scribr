@@ -413,5 +413,5 @@ uv run pytest
 ```
 
 All LLM requests in tests are mocked. No API key, dataset download, or paid
-requests are needed. The existing optional FluidSynth and Basic Pitch
-artifact checks retain their normal skip conditions.
+requests are needed. The existing optional FluidSynth check retains its
+normal skip condition.
