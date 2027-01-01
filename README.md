@@ -41,7 +41,7 @@ The results for each approach are summarized in the following figure:
 
 ![Results Figure](./assets/results-figure.jpg)
 
-As we can see, the log-mel CNN performed the best, achieving near-perfect results and being the only computational approach to surpass the human baseline. The pYIN and RMS gate did quite well on `F-measure_no_offset`, falling within a few percentage points of the human baseline, but fell noticeably short on offset-aware `F-measure`. GPT-6.3 Astra did very poorly overall, sitting firmly in last place.
+As we can see, the log-mel CNN performed the best, achieving near-perfect results and being the only computational approach to surpass the human baseline. The pYIN and RMS gate did quite well on `F-measure_no_offset`, falling within a few percentage points of the human baseline, but fell noticeably short on offset-aware `F-measure`. GPT-6.3 Astra, evaluated through the ChatGPT web interface on the human evaluation subset, remained last on `F-measure_no_offset` (`0.7607` vs. pYIN `0.8450`, human `0.9033`, and CNN `1.0000`), but beat the pYIN and RMS gate on offset-aware `F-measure` (`0.7438` vs. `0.6441`) while remaining below the human baseline and CNN.
 
 ### Inference Times
 
@@ -49,7 +49,7 @@ The inference times for each approach are summarized in the following figure:
 
 ![Inference time figure](./assets/inference-time-figure.jpg)
 
-As we can see, the log-mel CNN had the fastest average inference time, achieving sub-40-millisecond inference. The pYIN and RMS gate came in second place, being (on average) over 7x slower than the log-mel CNN. GPT-6.3 Astra came in third place, being roughly 740x slower than the log-mel CNN. The human baseline came in last place, being roughly 26,880x slower than the log-mel CNN.  
+As we can see, the log-mel CNN had the fastest average inference time, achieving sub-40-millisecond inference. The pYIN and RMS gate came in second place, being (on average) over 7x slower than the log-mel CNN. GPT-6.3 Astra came in third place, with an approximately ChatGPT-interface-reported average inference time of 8.875 seconds per example, being roughly 250x slower than the log-mel CNN; this is an approximate UI-reported time rather than measured API latency. The human baseline came in last place, being roughly 26,880x slower than the log-mel CNN.
 
 ### Key Takeaway
 
@@ -99,10 +99,15 @@ weights to discourage the model from collapsing onto the majority classes.
 
 ### LLM
 
-Our LLM-based approach uses zero-shot prompting with GPT-6.3 Astra. We send
-it the audio clip's WAV bytes along with a prompt specifying the tempo,
-duration, and notation rules, and receive a CSV-like table of pitch, onset, and
-offset in quarter-note beats.
+Our LLM-based approach uses zero-shot prompting with GPT-6.3 Astra through the
+official ChatGPT web interface on the 20-example human evaluation subset. For
+each example, we start a fresh isolated conversation, upload the committed WAV
+file directly without resynthesis or file substitution, and send a prompt
+specifying the tempo, duration, and notation rules; the model returns a
+CSV-like table of pitch, onset, and offset in quarter-note beats. Tools were
+allowed and used by the model (specifically, it wrote and executed Python
+code). This web-interface run is a separate external baseline rather than a
+direct API arm.
 
 ## Limitations
 
@@ -115,6 +120,7 @@ A few notable limitations of this project include:
 2. The human evaluation subset only included 20 melodies and one transcriber,
    limiting the generalizability of the comparison.
 3. The approaches were not optimized to the same degree. The algorithmic and CNN approaches underwent considerable parameter and architecture tuning, while the LLM approach was evaluated using zero-shot prompting with limited prompt exploration. The comparison therefore reflects our specific implementations and tuning budgets, not the inherent ceiling of each approach.
+4. The LLM web-interface baseline ran through the ChatGPT web interface, which did not expose generation settings such as temperature or reasoning effort, and tools were allowed and used (ChatGPT wrote and executed Python code). It also used the committed WAVs directly rather than the direct API baseline's leading-silence trimming, so interface comparisons are not controlled. Its `8.875`-second average inference time is an approximate ChatGPT-interface-reported figure rather than measured API latency, and not all conversation timings were captured.
 
 ## Future Work
 

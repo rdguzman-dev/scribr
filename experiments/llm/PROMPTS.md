@@ -135,7 +135,7 @@ artifacts, not inferred from this code change:
 | Effort/budget factorial | `high` effort and a larger output budget reduce truncation and pitch errors independently. | Hypothesis; Stage 1b pending. |
 | CQT / audio+CQT | A fixed MIDI-aligned spectrogram improves pitch accuracy and timing drift. | Hypothesis; Stage 1c pending. |
 | Timbre sensitivity | Errors differ across piano, guitars, violin, and pure sine. | Hypothesis; Stage 2b pending. |
-| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Descriptively supported on the human evaluation subset: ChatGPT-interface `v0` audio primary/offset-aware F1 `0.7607`/`0.7438` and `v5-step-events` `0.7906`/`0.7411` (both 20/20 valid, 0 tools) vs. direct API human-subset audio `0.2175`/`0.2005`; `v5-step-events` raised primary F1 by `+0.0298` over `v0` but slightly lowered offset-aware F1 (`-0.0027`); not controlled because preprocessing and interface settings differ. Kept as separate baselines. |
+| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Descriptively supported on the human evaluation subset: ChatGPT-interface `v0` audio primary/offset-aware F1 `0.7607`/`0.7438` and `v5-step-events` `0.7906`/`0.7411` (both 20/20 valid; Python code execution was used as a tool, and saved `tool_use` lists are empty because the interface did not expose machine-readable tool records) vs. direct API human-subset audio `0.2175`/`0.2005`; `v5-step-events` raised primary F1 by `+0.0298` over `v0` but slightly lowered offset-aware F1 (`-0.0027`); not controlled because preprocessing and interface settings differ. Kept as separate baselines. |
 
 ### Dropped configurations
 
@@ -156,9 +156,11 @@ without resynthesis, file substitution, or leading-silence trimming. No
 reference notes were shown. The recorded environment is `{"product":
 "ChatGPT", "interface": "web", "model": "gpt-6.3-astra", "tools_allowed":
 true}`; all 20 examples recorded `conversation_state` as `fresh conversation`
-and an empty `tool_use` list, so the protocol is `chatgpt` rather than
-`tool_assisted`. The run used 20 conversations (one user turn and one
-assistant response each) and no harness API requests. Prompt parameters were
+and an empty `tool_use` list because the web interface did not expose
+machine-readable tool-call records. ChatGPT wrote and executed Python code,
+which counts as tool use; the transcript's protocol label is `chatgpt`. The run
+used 20 conversations (one user turn and one assistant response each) and no
+harness API requests. Prompt parameters were
 audio input, 0.25-beat quantization, and time origin `0.0`; the web interface
 exposed no generation settings, so `generation_options` remains empty.
 
@@ -250,12 +252,13 @@ baselines use different examples and the `cqt` arm sends a fixed spectrogram
 image rather than audio only; no direct API `cqt` run exists on the human
 subset, so these differences are descriptive rather than paired comparisons.
 
-No provenance fields were omitted: the transcript records the exact prompts,
-shown input names and WAV SHA-256 hashes, model environment, fresh
-conversation state, empty tool-use lists, and raw responses. As with any
-external transcript, provider-reported token usage and API timing are
-unavailable. The run is kept as a separate external baseline and was not used
-to select prompts or generation settings.
+The transcript records the exact prompts, shown input names and WAV SHA-256
+hashes, model environment, fresh conversation state, and raw responses. Its
+`tool_use` lists are empty because the web interface did not expose
+machine-readable tool-call records, even though ChatGPT wrote and executed
+Python code (tool use). As with any external transcript, provider-reported
+token usage and API timing are unavailable. The run is kept as a separate
+external baseline and was not used to select prompts or generation settings.
 
 
 ## ChatGPT interface `v5-step-events` baseline on the human evaluation subset (issue #192)
@@ -271,9 +274,11 @@ directly without resynthesis, file substitution, or leading-silence trimming.
 No reference notes were shown. The recorded environment was `{"product":
 "ChatGPT", "interface": "web", "model": "gpt-6.3-astra", "tools_allowed":
 true}`; all 20 examples recorded `conversation_state` as `fresh conversation`
-and an empty `tool_use` list, so the protocol is `chatgpt` rather than
-`tool_assisted`. The run used 20 conversations (one user turn and one
-assistant response each) and no harness API requests. Prompt parameters were
+and an empty `tool_use` list because the web interface did not expose
+machine-readable tool-call records. ChatGPT wrote and executed Python code,
+which counts as tool use; the transcript's protocol label is `chatgpt`. The run
+used 20 conversations (one user turn and one assistant response each) and no
+harness API requests. Prompt parameters were
 the `v5-step-events` integer 16th-note step-event format, audio input,
 0.25-beat quantization, and time origin `0.0`; the web interface exposed no
 generation settings, so `generation_options` remains empty.
@@ -381,9 +386,11 @@ baselines use different examples and the `cqt` arm sends a fixed spectrogram
 image rather than audio only; no direct API `cqt` run exists on the human
 subset, so these differences are descriptive rather than paired comparisons.
 
-No provenance fields were omitted: the transcript records the exact
-`v5-step-events` prompts, shown input names and WAV SHA-256 hashes, model
-environment, fresh-conversation state, empty tool-use lists, and raw responses.
-As with any external transcript, provider-reported token usage and API timing
-are unavailable. The run is kept as a separate external baseline and was not
-used to select prompts or generation settings.
+The transcript records the exact `v5-step-events` prompts, shown input names
+and WAV SHA-256 hashes, model environment, fresh-conversation state, and raw
+responses. Its `tool_use` lists are empty because the web interface did not
+expose machine-readable tool-call records, even though ChatGPT wrote and
+executed Python code (tool use). As with any external transcript,
+provider-reported token usage and API timing are unavailable. The run is kept
+as a separate external baseline and was not used to select prompts or
+generation settings.

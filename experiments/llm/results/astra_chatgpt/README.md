@@ -46,8 +46,11 @@ notes. For each manifest example, the procedure was:
 The collected transcript SHA-256 is
 `3249ad692e6b91209d42e450a946e46944bd1aa10764c167cc846b545578447b`.
 It records all 20 examples in manifest order with their exact prompts and
-shown WAV names/hashes. Every example used a fresh conversation, no tools were
-used (`tool_use: []`), and the protocol is `chatgpt`. The recorded environment
+shown WAV names/hashes. Every example used a fresh conversation, and ChatGPT
+wrote and executed Python code (code execution counts as a tool). The saved
+transcripts have empty `tool_use` lists because the web interface did not
+expose machine-readable tool-call records, and the recorded protocol label is
+`chatgpt`. The recorded environment
 is `{"product": "ChatGPT", "interface": "web", "model": "gpt-6.3-astra",
 "tools_allowed": true}`. Prompt/settings were `v0`, audio input, 0.25-beat
 quantization, time origin `0.0`, and otherwise empty `generation_options`
@@ -83,11 +86,21 @@ deviation `0.0837` beats. Most remaining errors came from `7164-violin`,
 `21295-electric_guitar`, and `5094-electric_guitar`, where onset detection was
 strong but pitches were wrong.
 
+### Timing
+
+The average ChatGPT-interface-reported inference time for the `v0` run was
+approximately `8.875` seconds per example. This is an approximate UI-reported
+timing rather than measured API latency; the committed external transcript
+does not store per-conversation timings, and not all conversation timings were
+captured, so the average cannot be independently verified from the saved run
+files.
+
 ## Run files
 
 Under `runs/v0/external-01/`:
 
-- `external_transcript.json`: exact raw transcript with all provenance fields.
+- `external_transcript.json`: exact raw transcript with recorded provenance
+  fields.
 - `responses.json`: standard run records with parsed predictions and
   per-example external metadata.
 - `predictions/<id>.txt`: canonical note-table predictions.
@@ -100,10 +113,11 @@ The follow-up run repeated the same procedure with the retained
 `v5-step-events` prompt, which requests integer 16th-note step events
 (`midi onset_step offset_step`), on the same manifest, WAVs, and 20 examples.
 It used 20 fresh ChatGPT conversations, one committed WAV upload per
-conversation, no reference notes, no recorded tool use, and no harness API
-requests. The recorded environment was `{"product": "ChatGPT", "interface":
-"web", "model": "gpt-6.3-astra", "tools_allowed": true}`; prompt settings
-were audio input, 0.25-beat quantization, time origin `0.0`, and empty
+conversation, no reference notes, Python code execution by ChatGPT (tool use),
+and no harness API requests. The recorded environment was `{"product":
+"ChatGPT", "interface": "web", "model": "gpt-6.3-astra",
+"tools_allowed": true}`; prompt settings were audio input, 0.25-beat
+quantization, time origin `0.0`, and empty
 `generation_options` because the web interface did not expose generation
 parameters.
 
@@ -139,8 +153,10 @@ parameters.
 The collected transcript SHA-256 is
 `0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04`.
 It records all 20 examples in manifest order with the exact `v5-step-events`
-prompts, shown WAV names/hashes, fresh-conversation state, empty `tool_use`
-lists, and raw responses.
+prompts, shown WAV names/hashes, fresh-conversation state, and raw responses.
+Its `tool_use` lists are empty because the web interface did not expose
+machine-readable tool-call records, even though ChatGPT wrote and executed
+Python code.
 
 ### Results
 
@@ -179,7 +195,8 @@ Primary F1 improved on 5 examples and regressed on 5; the largest gain was
 
 Under `runs/v5-step-events/external-01/`:
 
-- `external_transcript.json`: exact raw transcript with all provenance fields.
+- `external_transcript.json`: exact raw transcript with recorded provenance
+  fields.
 - `responses.json`: standard run records with parsed predictions and
   per-example external metadata.
 - `predictions/<id>.txt`: canonical note-table predictions.
