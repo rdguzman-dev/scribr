@@ -1,0 +1,3242 @@
+{
+  "schema_version": 1,
+  "setup": {
+    "provider": "chatgpt",
+    "model": "gpt-6.3-astra",
+    "generation_options": {},
+    "parameters": {
+      "quantize": true,
+      "input_representation": "audio",
+      "time_origin_beats": 0.0,
+      "generation_options": {},
+      "prompt_version": "v5-step-events"
+    },
+    "prompt_version": "v5-step-events",
+    "input_representation": "audio",
+    "prediction_time_unit": "quarter_note_beats",
+    "selected_ids": [
+      "819-electric_guitar",
+      "8024-piano",
+      "3358-violin",
+      "13825-violin",
+      "1041-piano",
+      "976-acoustic_guitar",
+      "3070-electric_guitar",
+      "7164-violin",
+      "7623-piano",
+      "16559-acoustic_guitar",
+      "869-violin",
+      "6515-acoustic_guitar",
+      "21295-electric_guitar",
+      "17856-violin",
+      "13746-piano",
+      "9115-piano",
+      "212-acoustic_guitar",
+      "5094-electric_guitar",
+      "3349-acoustic_guitar",
+      "3039-electric_guitar"
+    ],
+    "dataset": {
+      "split": "test",
+      "sample_size": 40,
+      "seed": 42,
+      "sampling": null
+    },
+    "external_protocol": {
+      "protocol": "chatgpt",
+      "environment": {
+        "product": "ChatGPT",
+        "interface": "web",
+        "model": "gpt-6.3-astra",
+        "tools_allowed": true
+      },
+      "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+      "transcript_file": "external_transcript.json",
+      "scoring": "offline parser and mir_eval scoring; no harness API requests"
+    }
+  },
+  "examples": [
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n66 0 2\n66 2 4\n66 4 5\n66 6 8\n66 8 10\n66 10 12\n66 12 13\n66 14 16\n64 16 18\n64 18 20\n64 20 21\n64 22 24\n64 24 26\n64 26 28\n64 28 29\n64 30 32\n64 32 34\n64 34 36\n64 36 37\n64 38 40\n64 40 42\n64 42 44\n64 44 45\n64 46 48\n64 48 50\n64 50 52\n64 52 53\n64 54 56\n64 56 58\n64 58 60\n64 60 61\n64 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 66,
+            "onset": 0.0,
+            "offset": 0.5
+          },
+          {
+            "pitch": 66,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 66,
+            "onset": 1.0,
+            "offset": 1.25
+          },
+          {
+            "pitch": 66,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 66,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 66,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 66,
+            "onset": 3.0,
+            "offset": 3.25
+          },
+          {
+            "pitch": 66,
+            "onset": 3.5,
+            "offset": 4.0
+          },
+          {
+            "pitch": 64,
+            "onset": 4.0,
+            "offset": 4.5
+          },
+          {
+            "pitch": 64,
+            "onset": 4.5,
+            "offset": 5.0
+          },
+          {
+            "pitch": 64,
+            "onset": 5.0,
+            "offset": 5.25
+          },
+          {
+            "pitch": 64,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 64,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 64,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 64,
+            "onset": 7.0,
+            "offset": 7.25
+          },
+          {
+            "pitch": 64,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 64,
+            "onset": 8.0,
+            "offset": 8.5
+          },
+          {
+            "pitch": 64,
+            "onset": 8.5,
+            "offset": 9.0
+          },
+          {
+            "pitch": 64,
+            "onset": 9.0,
+            "offset": 9.25
+          },
+          {
+            "pitch": 64,
+            "onset": 9.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 64,
+            "onset": 10.0,
+            "offset": 10.5
+          },
+          {
+            "pitch": 64,
+            "onset": 10.5,
+            "offset": 11.0
+          },
+          {
+            "pitch": 64,
+            "onset": 11.0,
+            "offset": 11.25
+          },
+          {
+            "pitch": 64,
+            "onset": 11.5,
+            "offset": 12.0
+          },
+          {
+            "pitch": 64,
+            "onset": 12.0,
+            "offset": 12.5
+          },
+          {
+            "pitch": 64,
+            "onset": 12.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 64,
+            "onset": 13.0,
+            "offset": 13.25
+          },
+          {
+            "pitch": 64,
+            "onset": 13.5,
+            "offset": 14.0
+          },
+          {
+            "pitch": 64,
+            "onset": 14.0,
+            "offset": 14.5
+          },
+          {
+            "pitch": 64,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 64,
+            "onset": 15.0,
+            "offset": 15.25
+          },
+          {
+            "pitch": 64,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "819-electric_guitar.wav",
+            "sha256": "12bacf54061583a63c21407884561f938cbdf080164a03cfe356b1cc74d61751"
+          }
+        ]
+      },
+      "id": "819-electric_guitar",
+      "instrument": "electric_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "819-electric_guitar.wav",
+            "sha256": "12bacf54061583a63c21407884561f938cbdf080164a03cfe356b1cc74d61751"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n50 0 2\n62 2 4\n67 4 6\n62 6 8\n71 8 10\n67 10 12\n62 12 13\n64 13 14\n62 14 16\n50 16 18\n62 18 20\n67 20 22\n62 22 24\n71 24 26\n67 26 28\n62 28 29\n64 29 30\n62 30 32\n50 32 34\n57 34 36\n64 36 38\n62 38 40\n64 40 42\n62 42 44\n57 44 46\n64 46 48\n50 48 50\n57 50 52\n64 52 54\n62 54 56\n57 56 60\n62 60 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 50,
+            "onset": 0.0,
+            "offset": 0.5
+          },
+          {
+            "pitch": 62,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 67,
+            "onset": 1.0,
+            "offset": 1.5
+          },
+          {
+            "pitch": 62,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 71,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 67,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 62,
+            "onset": 3.0,
+            "offset": 3.25
+          },
+          {
+            "pitch": 64,
+            "onset": 3.25,
+            "offset": 3.5
+          },
+          {
+            "pitch": 62,
+            "onset": 3.5,
+            "offset": 4.0
+          },
+          {
+            "pitch": 50,
+            "onset": 4.0,
+            "offset": 4.5
+          },
+          {
+            "pitch": 62,
+            "onset": 4.5,
+            "offset": 5.0
+          },
+          {
+            "pitch": 67,
+            "onset": 5.0,
+            "offset": 5.5
+          },
+          {
+            "pitch": 62,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 71,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 67,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 62,
+            "onset": 7.0,
+            "offset": 7.25
+          },
+          {
+            "pitch": 64,
+            "onset": 7.25,
+            "offset": 7.5
+          },
+          {
+            "pitch": 62,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 50,
+            "onset": 8.0,
+            "offset": 8.5
+          },
+          {
+            "pitch": 57,
+            "onset": 8.5,
+            "offset": 9.0
+          },
+          {
+            "pitch": 64,
+            "onset": 9.0,
+            "offset": 9.5
+          },
+          {
+            "pitch": 62,
+            "onset": 9.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 64,
+            "onset": 10.0,
+            "offset": 10.5
+          },
+          {
+            "pitch": 62,
+            "onset": 10.5,
+            "offset": 11.0
+          },
+          {
+            "pitch": 57,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 64,
+            "onset": 11.5,
+            "offset": 12.0
+          },
+          {
+            "pitch": 50,
+            "onset": 12.0,
+            "offset": 12.5
+          },
+          {
+            "pitch": 57,
+            "onset": 12.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 64,
+            "onset": 13.0,
+            "offset": 13.5
+          },
+          {
+            "pitch": 62,
+            "onset": 13.5,
+            "offset": 14.0
+          },
+          {
+            "pitch": 57,
+            "onset": 14.0,
+            "offset": 15.0
+          },
+          {
+            "pitch": 62,
+            "onset": 15.0,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "8024-piano.wav",
+            "sha256": "5a1509c003449e6e3c87c38f6d9067742e7b4f0fe8d5c9f6f72352aa3ac7e8b8"
+          }
+        ]
+      },
+      "id": "8024-piano",
+      "instrument": "piano",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "8024-piano.wav",
+            "sha256": "5a1509c003449e6e3c87c38f6d9067742e7b4f0fe8d5c9f6f72352aa3ac7e8b8"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n69 10 12\n71 12 14\n72 14 15\n77 16 23\n79 24 26\n77 26 30\n76 30 31\n69 34 40\n71 40 42\n72 44 45\n74 46 49\n74 60 62\n76 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 69,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 71,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 72,
+            "onset": 3.5,
+            "offset": 3.75
+          },
+          {
+            "pitch": 77,
+            "onset": 4.0,
+            "offset": 5.75
+          },
+          {
+            "pitch": 79,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 77,
+            "onset": 6.5,
+            "offset": 7.5
+          },
+          {
+            "pitch": 76,
+            "onset": 7.5,
+            "offset": 7.75
+          },
+          {
+            "pitch": 69,
+            "onset": 8.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 71,
+            "onset": 10.0,
+            "offset": 10.5
+          },
+          {
+            "pitch": 72,
+            "onset": 11.0,
+            "offset": 11.25
+          },
+          {
+            "pitch": 74,
+            "onset": 11.5,
+            "offset": 12.25
+          },
+          {
+            "pitch": 74,
+            "onset": 15.0,
+            "offset": 15.5
+          },
+          {
+            "pitch": 76,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "3358-violin.wav",
+            "sha256": "dc32149a805e6c2f97c57bd127188bddc3b3465668206c3e41c4889d46b869e8"
+          }
+        ]
+      },
+      "id": "3358-violin",
+      "instrument": "violin",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "3358-violin.wav",
+            "sha256": "dc32149a805e6c2f97c57bd127188bddc3b3465668206c3e41c4889d46b869e8"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n67 0 4\n57 4 6\n63 6 8\n65 8 10\n63 10 12\n63 12 14\n65 14 16\n67 16 20\n72 20 22\n74 22 24\n77 24 26\n75 26 28\n74 28 30\n72 30 32\n60 32 33\n63 33 34\n68 34 35\n63 35 36\n60 36 37\n63 37 38\n68 38 39\n63 39 40\n60 40 41\n63 41 42\n68 42 43\n63 43 44\n60 44 45\n63 45 46\n68 46 47\n63 47 48\n60 48 49\n62 49 50\n67 50 51\n62 51 52\n60 52 53\n62 53 54\n67 54 55\n62 55 56\n59 56 57\n62 57 58\n67 58 59\n62 59 60\n67 60 62\n67 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 67,
+            "onset": 0.0,
+            "offset": 1.0
+          },
+          {
+            "pitch": 57,
+            "onset": 1.0,
+            "offset": 1.5
+          },
+          {
+            "pitch": 63,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 65,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 63,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 63,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 65,
+            "onset": 3.5,
+            "offset": 4.0
+          },
+          {
+            "pitch": 67,
+            "onset": 4.0,
+            "offset": 5.0
+          },
+          {
+            "pitch": 72,
+            "onset": 5.0,
+            "offset": 5.5
+          },
+          {
+            "pitch": 74,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 77,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 75,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 74,
+            "onset": 7.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 72,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 60,
+            "onset": 8.0,
+            "offset": 8.25
+          },
+          {
+            "pitch": 63,
+            "onset": 8.25,
+            "offset": 8.5
+          },
+          {
+            "pitch": 68,
+            "onset": 8.5,
+            "offset": 8.75
+          },
+          {
+            "pitch": 63,
+            "onset": 8.75,
+            "offset": 9.0
+          },
+          {
+            "pitch": 60,
+            "onset": 9.0,
+            "offset": 9.25
+          },
+          {
+            "pitch": 63,
+            "onset": 9.25,
+            "offset": 9.5
+          },
+          {
+            "pitch": 68,
+            "onset": 9.5,
+            "offset": 9.75
+          },
+          {
+            "pitch": 63,
+            "onset": 9.75,
+            "offset": 10.0
+          },
+          {
+            "pitch": 60,
+            "onset": 10.0,
+            "offset": 10.25
+          },
+          {
+            "pitch": 63,
+            "onset": 10.25,
+            "offset": 10.5
+          },
+          {
+            "pitch": 68,
+            "onset": 10.5,
+            "offset": 10.75
+          },
+          {
+            "pitch": 63,
+            "onset": 10.75,
+            "offset": 11.0
+          },
+          {
+            "pitch": 60,
+            "onset": 11.0,
+            "offset": 11.25
+          },
+          {
+            "pitch": 63,
+            "onset": 11.25,
+            "offset": 11.5
+          },
+          {
+            "pitch": 68,
+            "onset": 11.5,
+            "offset": 11.75
+          },
+          {
+            "pitch": 63,
+            "onset": 11.75,
+            "offset": 12.0
+          },
+          {
+            "pitch": 60,
+            "onset": 12.0,
+            "offset": 12.25
+          },
+          {
+            "pitch": 62,
+            "onset": 12.25,
+            "offset": 12.5
+          },
+          {
+            "pitch": 67,
+            "onset": 12.5,
+            "offset": 12.75
+          },
+          {
+            "pitch": 62,
+            "onset": 12.75,
+            "offset": 13.0
+          },
+          {
+            "pitch": 60,
+            "onset": 13.0,
+            "offset": 13.25
+          },
+          {
+            "pitch": 62,
+            "onset": 13.25,
+            "offset": 13.5
+          },
+          {
+            "pitch": 67,
+            "onset": 13.5,
+            "offset": 13.75
+          },
+          {
+            "pitch": 62,
+            "onset": 13.75,
+            "offset": 14.0
+          },
+          {
+            "pitch": 59,
+            "onset": 14.0,
+            "offset": 14.25
+          },
+          {
+            "pitch": 62,
+            "onset": 14.25,
+            "offset": 14.5
+          },
+          {
+            "pitch": 67,
+            "onset": 14.5,
+            "offset": 14.75
+          },
+          {
+            "pitch": 62,
+            "onset": 14.75,
+            "offset": 15.0
+          },
+          {
+            "pitch": 67,
+            "onset": 15.0,
+            "offset": 15.5
+          },
+          {
+            "pitch": 67,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "13825-violin.wav",
+            "sha256": "022d65f429c3a85ab11763e874283b414e9fdf18eb86d198fe59bb8fef6d20c8"
+          }
+        ]
+      },
+      "id": "13825-violin",
+      "instrument": "violin",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "13825-violin.wav",
+            "sha256": "022d65f429c3a85ab11763e874283b414e9fdf18eb86d198fe59bb8fef6d20c8"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n65 0 1\n65 3 4\n65 4 6\n65 7 8\n64 8 9\n64 11 12\n64 12 14\n64 15 16\n66 16 17\n66 19 20\n66 20 22\n66 23 24\n62 24 25\n62 26 27\n57 27 28\n62 28 30\n62 30 31\n57 31 32\n61 32 33\n61 35 36\n61 36 38\n61 39 40\n66 40 41\n66 43 44\n66 44 46\n66 47 48\n66 48 49\n66 50 51\n59 51 52\n66 52 54\n66 54 55\n59 55 56\n66 56 57\n66 60 61\n66 62 63\n59 63 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 65,
+            "onset": 0.0,
+            "offset": 0.25
+          },
+          {
+            "pitch": 65,
+            "onset": 0.75,
+            "offset": 1.0
+          },
+          {
+            "pitch": 65,
+            "onset": 1.0,
+            "offset": 1.5
+          },
+          {
+            "pitch": 65,
+            "onset": 1.75,
+            "offset": 2.0
+          },
+          {
+            "pitch": 64,
+            "onset": 2.0,
+            "offset": 2.25
+          },
+          {
+            "pitch": 64,
+            "onset": 2.75,
+            "offset": 3.0
+          },
+          {
+            "pitch": 64,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 64,
+            "onset": 3.75,
+            "offset": 4.0
+          },
+          {
+            "pitch": 66,
+            "onset": 4.0,
+            "offset": 4.25
+          },
+          {
+            "pitch": 66,
+            "onset": 4.75,
+            "offset": 5.0
+          },
+          {
+            "pitch": 66,
+            "onset": 5.0,
+            "offset": 5.5
+          },
+          {
+            "pitch": 66,
+            "onset": 5.75,
+            "offset": 6.0
+          },
+          {
+            "pitch": 62,
+            "onset": 6.0,
+            "offset": 6.25
+          },
+          {
+            "pitch": 62,
+            "onset": 6.5,
+            "offset": 6.75
+          },
+          {
+            "pitch": 57,
+            "onset": 6.75,
+            "offset": 7.0
+          },
+          {
+            "pitch": 62,
+            "onset": 7.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 62,
+            "onset": 7.5,
+            "offset": 7.75
+          },
+          {
+            "pitch": 57,
+            "onset": 7.75,
+            "offset": 8.0
+          },
+          {
+            "pitch": 61,
+            "onset": 8.0,
+            "offset": 8.25
+          },
+          {
+            "pitch": 61,
+            "onset": 8.75,
+            "offset": 9.0
+          },
+          {
+            "pitch": 61,
+            "onset": 9.0,
+            "offset": 9.5
+          },
+          {
+            "pitch": 61,
+            "onset": 9.75,
+            "offset": 10.0
+          },
+          {
+            "pitch": 66,
+            "onset": 10.0,
+            "offset": 10.25
+          },
+          {
+            "pitch": 66,
+            "onset": 10.75,
+            "offset": 11.0
+          },
+          {
+            "pitch": 66,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 66,
+            "onset": 11.75,
+            "offset": 12.0
+          },
+          {
+            "pitch": 66,
+            "onset": 12.0,
+            "offset": 12.25
+          },
+          {
+            "pitch": 66,
+            "onset": 12.5,
+            "offset": 12.75
+          },
+          {
+            "pitch": 59,
+            "onset": 12.75,
+            "offset": 13.0
+          },
+          {
+            "pitch": 66,
+            "onset": 13.0,
+            "offset": 13.5
+          },
+          {
+            "pitch": 66,
+            "onset": 13.5,
+            "offset": 13.75
+          },
+          {
+            "pitch": 59,
+            "onset": 13.75,
+            "offset": 14.0
+          },
+          {
+            "pitch": 66,
+            "onset": 14.0,
+            "offset": 14.25
+          },
+          {
+            "pitch": 66,
+            "onset": 15.0,
+            "offset": 15.25
+          },
+          {
+            "pitch": 66,
+            "onset": 15.5,
+            "offset": 15.75
+          },
+          {
+            "pitch": 59,
+            "onset": 15.75,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "1041-piano.wav",
+            "sha256": "399bbf9374e23a904c350bde7fd5b726a93e178db0551859fee5581e974cfcdd"
+          }
+        ]
+      },
+      "id": "1041-piano",
+      "instrument": "piano",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "1041-piano.wav",
+            "sha256": "399bbf9374e23a904c350bde7fd5b726a93e178db0551859fee5581e974cfcdd"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n62 0 8\n66 8 16\n62 16 28\n67 28 32\n67 32 36\n65 36 40\n64 40 44\n64 44 48\n64 48 56\n63 56 60\n63 60 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 62,
+            "onset": 0.0,
+            "offset": 2.0
+          },
+          {
+            "pitch": 66,
+            "onset": 2.0,
+            "offset": 4.0
+          },
+          {
+            "pitch": 62,
+            "onset": 4.0,
+            "offset": 7.0
+          },
+          {
+            "pitch": 67,
+            "onset": 7.0,
+            "offset": 8.0
+          },
+          {
+            "pitch": 67,
+            "onset": 8.0,
+            "offset": 9.0
+          },
+          {
+            "pitch": 65,
+            "onset": 9.0,
+            "offset": 10.0
+          },
+          {
+            "pitch": 64,
+            "onset": 10.0,
+            "offset": 11.0
+          },
+          {
+            "pitch": 64,
+            "onset": 11.0,
+            "offset": 12.0
+          },
+          {
+            "pitch": 64,
+            "onset": 12.0,
+            "offset": 14.0
+          },
+          {
+            "pitch": 63,
+            "onset": 14.0,
+            "offset": 15.0
+          },
+          {
+            "pitch": 63,
+            "onset": 15.0,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "976-acoustic_guitar.wav",
+            "sha256": "8d9df236600e5eb47a16285d4b7f8283558f63fd8365f081211fbcab21e9d38a"
+          }
+        ]
+      },
+      "id": "976-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "976-acoustic_guitar.wav",
+            "sha256": "8d9df236600e5eb47a16285d4b7f8283558f63fd8365f081211fbcab21e9d38a"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n77 0 12\n81 12 16\n82 16 24\n82 28 32\n75 32 44\n81 44 48\n84 48 56\n82 56 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 77,
+            "onset": 0.0,
+            "offset": 3.0
+          },
+          {
+            "pitch": 81,
+            "onset": 3.0,
+            "offset": 4.0
+          },
+          {
+            "pitch": 82,
+            "onset": 4.0,
+            "offset": 6.0
+          },
+          {
+            "pitch": 82,
+            "onset": 7.0,
+            "offset": 8.0
+          },
+          {
+            "pitch": 75,
+            "onset": 8.0,
+            "offset": 11.0
+          },
+          {
+            "pitch": 81,
+            "onset": 11.0,
+            "offset": 12.0
+          },
+          {
+            "pitch": 84,
+            "onset": 12.0,
+            "offset": 14.0
+          },
+          {
+            "pitch": 82,
+            "onset": 14.0,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "3070-electric_guitar.wav",
+            "sha256": "b9db87672b05edd4b07db20c4023a600d203c182a07d214adaceeb3f2288cae5"
+          }
+        ]
+      },
+      "id": "3070-electric_guitar",
+      "instrument": "electric_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "3070-electric_guitar.wav",
+            "sha256": "b9db87672b05edd4b07db20c4023a600d203c182a07d214adaceeb3f2288cae5"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n49 0 2\n49 2 4\n49 4 6\n49 6 8\n49 8 10\n49 10 12\n49 12 14\n49 14 16\n53 16 18\n53 18 20\n53 20 22\n53 22 24\n53 24 26\n53 26 28\n53 28 30\n53 30 32\n53 32 34\n53 34 36\n53 36 38\n53 38 40\n53 40 42\n53 42 44\n53 44 46\n53 46 48\n46 48 50\n46 50 52\n46 52 54\n46 54 56\n46 56 58\n46 58 60\n46 60 62\n46 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 49,
+            "onset": 0.0,
+            "offset": 0.5
+          },
+          {
+            "pitch": 49,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 49,
+            "onset": 1.0,
+            "offset": 1.5
+          },
+          {
+            "pitch": 49,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 49,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 49,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 49,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 49,
+            "onset": 3.5,
+            "offset": 4.0
+          },
+          {
+            "pitch": 53,
+            "onset": 4.0,
+            "offset": 4.5
+          },
+          {
+            "pitch": 53,
+            "onset": 4.5,
+            "offset": 5.0
+          },
+          {
+            "pitch": 53,
+            "onset": 5.0,
+            "offset": 5.5
+          },
+          {
+            "pitch": 53,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 53,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 53,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 53,
+            "onset": 7.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 53,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 53,
+            "onset": 8.0,
+            "offset": 8.5
+          },
+          {
+            "pitch": 53,
+            "onset": 8.5,
+            "offset": 9.0
+          },
+          {
+            "pitch": 53,
+            "onset": 9.0,
+            "offset": 9.5
+          },
+          {
+            "pitch": 53,
+            "onset": 9.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 53,
+            "onset": 10.0,
+            "offset": 10.5
+          },
+          {
+            "pitch": 53,
+            "onset": 10.5,
+            "offset": 11.0
+          },
+          {
+            "pitch": 53,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 53,
+            "onset": 11.5,
+            "offset": 12.0
+          },
+          {
+            "pitch": 46,
+            "onset": 12.0,
+            "offset": 12.5
+          },
+          {
+            "pitch": 46,
+            "onset": 12.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 46,
+            "onset": 13.0,
+            "offset": 13.5
+          },
+          {
+            "pitch": 46,
+            "onset": 13.5,
+            "offset": 14.0
+          },
+          {
+            "pitch": 46,
+            "onset": 14.0,
+            "offset": 14.5
+          },
+          {
+            "pitch": 46,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 46,
+            "onset": 15.0,
+            "offset": 15.5
+          },
+          {
+            "pitch": 46,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "7164-violin.wav",
+            "sha256": "79f7549c866c8caa5c636f05928ccd95b25eb7f50bae87827e2ae76e25ede6a3"
+          }
+        ]
+      },
+      "id": "7164-violin",
+      "instrument": "violin",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "7164-violin.wav",
+            "sha256": "79f7549c866c8caa5c636f05928ccd95b25eb7f50bae87827e2ae76e25ede6a3"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n81 2 4\n78 6 8\n75 10 14\n72 14 18\n69 18 22\n66 22 24\n62 24 26\n60 26 28\n58 28 30\n57 30 32\n58 32 36\n65 36 40\n63 40 44\n62 44 48\n60 48 56\n61 56 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 81,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 78,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 75,
+            "onset": 2.5,
+            "offset": 3.5
+          },
+          {
+            "pitch": 72,
+            "onset": 3.5,
+            "offset": 4.5
+          },
+          {
+            "pitch": 69,
+            "onset": 4.5,
+            "offset": 5.5
+          },
+          {
+            "pitch": 66,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 62,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 60,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 58,
+            "onset": 7.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 57,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 58,
+            "onset": 8.0,
+            "offset": 9.0
+          },
+          {
+            "pitch": 65,
+            "onset": 9.0,
+            "offset": 10.0
+          },
+          {
+            "pitch": 63,
+            "onset": 10.0,
+            "offset": 11.0
+          },
+          {
+            "pitch": 62,
+            "onset": 11.0,
+            "offset": 12.0
+          },
+          {
+            "pitch": 60,
+            "onset": 12.0,
+            "offset": 14.0
+          },
+          {
+            "pitch": 61,
+            "onset": 14.0,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "7623-piano.wav",
+            "sha256": "1f931cdcc82f2b2f0c7ea67267764ea3948890ad48445cd6110d93407feeb790"
+          }
+        ]
+      },
+      "id": "7623-piano",
+      "instrument": "piano",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "7623-piano.wav",
+            "sha256": "1f931cdcc82f2b2f0c7ea67267764ea3948890ad48445cd6110d93407feeb790"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n83 6 8\n80 8 10\n78 10 13\n75 14 18\n71 22 23\n73 23 24\n75 24 26\n78 26 29\n78 30 34\n78 38 39\n78 39 40\n75 40 41\n82 42 45\n82 46 52\n73 54 55\n75 55 56\n76 56 58\n78 58 60\n82 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 83,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 80,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 78,
+            "onset": 2.5,
+            "offset": 3.25
+          },
+          {
+            "pitch": 75,
+            "onset": 3.5,
+            "offset": 4.5
+          },
+          {
+            "pitch": 71,
+            "onset": 5.5,
+            "offset": 5.75
+          },
+          {
+            "pitch": 73,
+            "onset": 5.75,
+            "offset": 6.0
+          },
+          {
+            "pitch": 75,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 78,
+            "onset": 6.5,
+            "offset": 7.25
+          },
+          {
+            "pitch": 78,
+            "onset": 7.5,
+            "offset": 8.5
+          },
+          {
+            "pitch": 78,
+            "onset": 9.5,
+            "offset": 9.75
+          },
+          {
+            "pitch": 78,
+            "onset": 9.75,
+            "offset": 10.0
+          },
+          {
+            "pitch": 75,
+            "onset": 10.0,
+            "offset": 10.25
+          },
+          {
+            "pitch": 82,
+            "onset": 10.5,
+            "offset": 11.25
+          },
+          {
+            "pitch": 82,
+            "onset": 11.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 73,
+            "onset": 13.5,
+            "offset": 13.75
+          },
+          {
+            "pitch": 75,
+            "onset": 13.75,
+            "offset": 14.0
+          },
+          {
+            "pitch": 76,
+            "onset": 14.0,
+            "offset": 14.5
+          },
+          {
+            "pitch": 78,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 82,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "16559-acoustic_guitar.wav",
+            "sha256": "4c21e0bd09cab22827423893bc9ecb45fed5b0c5151992df7db03a1876184f82"
+          }
+        ]
+      },
+      "id": "16559-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "16559-acoustic_guitar.wav",
+            "sha256": "4c21e0bd09cab22827423893bc9ecb45fed5b0c5151992df7db03a1876184f82"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n69 0 4\n69 4 8\n67 8 12\n65 12 14\n69 14 18\n67 18 28\n67 30 32\n67 32 36\n67 36 40\n65 40 44\n62 44 46\n65 46 48\n69 50 52\n69 52 56\n69 56 58\n67 58 60\n65 60 62\n67 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 69,
+            "onset": 0.0,
+            "offset": 1.0
+          },
+          {
+            "pitch": 69,
+            "onset": 1.0,
+            "offset": 2.0
+          },
+          {
+            "pitch": 67,
+            "onset": 2.0,
+            "offset": 3.0
+          },
+          {
+            "pitch": 65,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 69,
+            "onset": 3.5,
+            "offset": 4.5
+          },
+          {
+            "pitch": 67,
+            "onset": 4.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 67,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 67,
+            "onset": 8.0,
+            "offset": 9.0
+          },
+          {
+            "pitch": 67,
+            "onset": 9.0,
+            "offset": 10.0
+          },
+          {
+            "pitch": 65,
+            "onset": 10.0,
+            "offset": 11.0
+          },
+          {
+            "pitch": 62,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 65,
+            "onset": 11.5,
+            "offset": 12.0
+          },
+          {
+            "pitch": 69,
+            "onset": 12.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 69,
+            "onset": 13.0,
+            "offset": 14.0
+          },
+          {
+            "pitch": 69,
+            "onset": 14.0,
+            "offset": 14.5
+          },
+          {
+            "pitch": 67,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 65,
+            "onset": 15.0,
+            "offset": 15.5
+          },
+          {
+            "pitch": 67,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "869-violin.wav",
+            "sha256": "62d1b60ef1d2bb0aa00f2becad08f399d4ab220864338ac559dd42d5ddd50c6b"
+          }
+        ]
+      },
+      "id": "869-violin",
+      "instrument": "violin",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "869-violin.wav",
+            "sha256": "62d1b60ef1d2bb0aa00f2becad08f399d4ab220864338ac559dd42d5ddd50c6b"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n81 0 12\n73 12 16\n71 16 20\n74 20 24\n78 24 28\n78 28 32\n74 32 36\n71 36 40\n68 40 44\n68 44 48\n69 48 56\n69 60 62\n71 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 81,
+            "onset": 0.0,
+            "offset": 3.0
+          },
+          {
+            "pitch": 73,
+            "onset": 3.0,
+            "offset": 4.0
+          },
+          {
+            "pitch": 71,
+            "onset": 4.0,
+            "offset": 5.0
+          },
+          {
+            "pitch": 74,
+            "onset": 5.0,
+            "offset": 6.0
+          },
+          {
+            "pitch": 78,
+            "onset": 6.0,
+            "offset": 7.0
+          },
+          {
+            "pitch": 78,
+            "onset": 7.0,
+            "offset": 8.0
+          },
+          {
+            "pitch": 74,
+            "onset": 8.0,
+            "offset": 9.0
+          },
+          {
+            "pitch": 71,
+            "onset": 9.0,
+            "offset": 10.0
+          },
+          {
+            "pitch": 68,
+            "onset": 10.0,
+            "offset": 11.0
+          },
+          {
+            "pitch": 68,
+            "onset": 11.0,
+            "offset": 12.0
+          },
+          {
+            "pitch": 69,
+            "onset": 12.0,
+            "offset": 14.0
+          },
+          {
+            "pitch": 69,
+            "onset": 15.0,
+            "offset": 15.5
+          },
+          {
+            "pitch": 71,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "6515-acoustic_guitar.wav",
+            "sha256": "8c65e3658dfdb4abfea852a3395922e6e6cde804126d917af667ad1a6659ec89"
+          }
+        ]
+      },
+      "id": "6515-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "6515-acoustic_guitar.wav",
+            "sha256": "8c65e3658dfdb4abfea852a3395922e6e6cde804126d917af667ad1a6659ec89"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n48 0 2\n60 2 4\n65 4 6\n69 6 10\n65 10 12\n72 12 16\n48 16 18\n60 18 20\n67 20 22\n72 22 26\n67 26 28\n72 28 32\n48 32 34\n60 34 36\n67 36 38\n72 38 42\n67 42 44\n69 44 48\n53 48 50\n65 50 52\n69 52 54\n72 54 58\n69 58 60\n72 60 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 48,
+            "onset": 0.0,
+            "offset": 0.5
+          },
+          {
+            "pitch": 60,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 65,
+            "onset": 1.0,
+            "offset": 1.5
+          },
+          {
+            "pitch": 69,
+            "onset": 1.5,
+            "offset": 2.5
+          },
+          {
+            "pitch": 65,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 72,
+            "onset": 3.0,
+            "offset": 4.0
+          },
+          {
+            "pitch": 48,
+            "onset": 4.0,
+            "offset": 4.5
+          },
+          {
+            "pitch": 60,
+            "onset": 4.5,
+            "offset": 5.0
+          },
+          {
+            "pitch": 67,
+            "onset": 5.0,
+            "offset": 5.5
+          },
+          {
+            "pitch": 72,
+            "onset": 5.5,
+            "offset": 6.5
+          },
+          {
+            "pitch": 67,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 72,
+            "onset": 7.0,
+            "offset": 8.0
+          },
+          {
+            "pitch": 48,
+            "onset": 8.0,
+            "offset": 8.5
+          },
+          {
+            "pitch": 60,
+            "onset": 8.5,
+            "offset": 9.0
+          },
+          {
+            "pitch": 67,
+            "onset": 9.0,
+            "offset": 9.5
+          },
+          {
+            "pitch": 72,
+            "onset": 9.5,
+            "offset": 10.5
+          },
+          {
+            "pitch": 67,
+            "onset": 10.5,
+            "offset": 11.0
+          },
+          {
+            "pitch": 69,
+            "onset": 11.0,
+            "offset": 12.0
+          },
+          {
+            "pitch": 53,
+            "onset": 12.0,
+            "offset": 12.5
+          },
+          {
+            "pitch": 65,
+            "onset": 12.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 69,
+            "onset": 13.0,
+            "offset": 13.5
+          },
+          {
+            "pitch": 72,
+            "onset": 13.5,
+            "offset": 14.5
+          },
+          {
+            "pitch": 69,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 72,
+            "onset": 15.0,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "21295-electric_guitar.wav",
+            "sha256": "6ab97753c1d4ec2c3a8b1aa941c1bac669fd4db84dcae9895dfad0ca9f011a7b"
+          }
+        ]
+      },
+      "id": "21295-electric_guitar",
+      "instrument": "electric_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "21295-electric_guitar.wav",
+            "sha256": "6ab97753c1d4ec2c3a8b1aa941c1bac669fd4db84dcae9895dfad0ca9f011a7b"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n61 3 6\n68 7 10\n68 10 12\n68 15 16\n63 17 18\n68 18 21\n70 22 23\n63 25 26\n68 36 37\n68 40 41\n68 45 46\n70 52 53\n68 56 57\n68 60 61\n70 63 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 61,
+            "onset": 0.75,
+            "offset": 1.5
+          },
+          {
+            "pitch": 68,
+            "onset": 1.75,
+            "offset": 2.5
+          },
+          {
+            "pitch": 68,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 68,
+            "onset": 3.75,
+            "offset": 4.0
+          },
+          {
+            "pitch": 63,
+            "onset": 4.25,
+            "offset": 4.5
+          },
+          {
+            "pitch": 68,
+            "onset": 4.5,
+            "offset": 5.25
+          },
+          {
+            "pitch": 70,
+            "onset": 5.5,
+            "offset": 5.75
+          },
+          {
+            "pitch": 63,
+            "onset": 6.25,
+            "offset": 6.5
+          },
+          {
+            "pitch": 68,
+            "onset": 9.0,
+            "offset": 9.25
+          },
+          {
+            "pitch": 68,
+            "onset": 10.0,
+            "offset": 10.25
+          },
+          {
+            "pitch": 68,
+            "onset": 11.25,
+            "offset": 11.5
+          },
+          {
+            "pitch": 70,
+            "onset": 13.0,
+            "offset": 13.25
+          },
+          {
+            "pitch": 68,
+            "onset": 14.0,
+            "offset": 14.25
+          },
+          {
+            "pitch": 68,
+            "onset": 15.0,
+            "offset": 15.25
+          },
+          {
+            "pitch": 70,
+            "onset": 15.75,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "17856-violin.wav",
+            "sha256": "265d977586fd9887fd645448dcc770265c0713619c6175ae63009e3e51fbab65"
+          }
+        ]
+      },
+      "id": "17856-violin",
+      "instrument": "violin",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "17856-violin.wav",
+            "sha256": "265d977586fd9887fd645448dcc770265c0713619c6175ae63009e3e51fbab65"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n46 0 1\n46 1 8\n49 8 9\n46 9 16\n53 16 17\n46 17 24\n48 24 25\n46 25 31\n46 31 32\n47 32 40\n50 40 41\n47 41 46\n47 46 48\n54 48 49\n47 49 56\n49 56 57\n47 57 61\n47 61 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 46,
+            "onset": 0.0,
+            "offset": 0.25
+          },
+          {
+            "pitch": 46,
+            "onset": 0.25,
+            "offset": 2.0
+          },
+          {
+            "pitch": 49,
+            "onset": 2.0,
+            "offset": 2.25
+          },
+          {
+            "pitch": 46,
+            "onset": 2.25,
+            "offset": 4.0
+          },
+          {
+            "pitch": 53,
+            "onset": 4.0,
+            "offset": 4.25
+          },
+          {
+            "pitch": 46,
+            "onset": 4.25,
+            "offset": 6.0
+          },
+          {
+            "pitch": 48,
+            "onset": 6.0,
+            "offset": 6.25
+          },
+          {
+            "pitch": 46,
+            "onset": 6.25,
+            "offset": 7.75
+          },
+          {
+            "pitch": 46,
+            "onset": 7.75,
+            "offset": 8.0
+          },
+          {
+            "pitch": 47,
+            "onset": 8.0,
+            "offset": 10.0
+          },
+          {
+            "pitch": 50,
+            "onset": 10.0,
+            "offset": 10.25
+          },
+          {
+            "pitch": 47,
+            "onset": 10.25,
+            "offset": 11.5
+          },
+          {
+            "pitch": 47,
+            "onset": 11.5,
+            "offset": 12.0
+          },
+          {
+            "pitch": 54,
+            "onset": 12.0,
+            "offset": 12.25
+          },
+          {
+            "pitch": 47,
+            "onset": 12.25,
+            "offset": 14.0
+          },
+          {
+            "pitch": 49,
+            "onset": 14.0,
+            "offset": 14.25
+          },
+          {
+            "pitch": 47,
+            "onset": 14.25,
+            "offset": 15.25
+          },
+          {
+            "pitch": 47,
+            "onset": 15.25,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "13746-piano.wav",
+            "sha256": "d52b64226e82d6e82f7a1bca8f6b0041ef8725560b6f013a0453b6766e22c6e3"
+          }
+        ]
+      },
+      "id": "13746-piano",
+      "instrument": "piano",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "13746-piano.wav",
+            "sha256": "d52b64226e82d6e82f7a1bca8f6b0041ef8725560b6f013a0453b6766e22c6e3"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n65 0 2\n65 2 4\n65 4 5\n65 6 8\n57 8 10\n65 10 12\n65 12 14\n65 14 16\n67 16 18\n67 18 20\n67 20 21\n67 22 24\n67 24 25\n59 26 28\n67 28 30\n67 30 32\n67 32 34\n67 34 36\n67 36 37\n67 38 40\n67 40 41\n59 42 44\n67 44 46\n67 46 48\n64 48 50\n64 50 52\n64 52 53\n64 54 56\n52 56 58\n64 58 60\n64 60 61\n64 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 65,
+            "onset": 0.0,
+            "offset": 0.5
+          },
+          {
+            "pitch": 65,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 65,
+            "onset": 1.0,
+            "offset": 1.25
+          },
+          {
+            "pitch": 65,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 57,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 65,
+            "onset": 2.5,
+            "offset": 3.0
+          },
+          {
+            "pitch": 65,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 65,
+            "onset": 3.5,
+            "offset": 4.0
+          },
+          {
+            "pitch": 67,
+            "onset": 4.0,
+            "offset": 4.5
+          },
+          {
+            "pitch": 67,
+            "onset": 4.5,
+            "offset": 5.0
+          },
+          {
+            "pitch": 67,
+            "onset": 5.0,
+            "offset": 5.25
+          },
+          {
+            "pitch": 67,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 67,
+            "onset": 6.0,
+            "offset": 6.25
+          },
+          {
+            "pitch": 59,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 67,
+            "onset": 7.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 67,
+            "onset": 7.5,
+            "offset": 8.0
+          },
+          {
+            "pitch": 67,
+            "onset": 8.0,
+            "offset": 8.5
+          },
+          {
+            "pitch": 67,
+            "onset": 8.5,
+            "offset": 9.0
+          },
+          {
+            "pitch": 67,
+            "onset": 9.0,
+            "offset": 9.25
+          },
+          {
+            "pitch": 67,
+            "onset": 9.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 67,
+            "onset": 10.0,
+            "offset": 10.25
+          },
+          {
+            "pitch": 59,
+            "onset": 10.5,
+            "offset": 11.0
+          },
+          {
+            "pitch": 67,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 67,
+            "onset": 11.5,
+            "offset": 12.0
+          },
+          {
+            "pitch": 64,
+            "onset": 12.0,
+            "offset": 12.5
+          },
+          {
+            "pitch": 64,
+            "onset": 12.5,
+            "offset": 13.0
+          },
+          {
+            "pitch": 64,
+            "onset": 13.0,
+            "offset": 13.25
+          },
+          {
+            "pitch": 64,
+            "onset": 13.5,
+            "offset": 14.0
+          },
+          {
+            "pitch": 52,
+            "onset": 14.0,
+            "offset": 14.5
+          },
+          {
+            "pitch": 64,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 64,
+            "onset": 15.0,
+            "offset": 15.25
+          },
+          {
+            "pitch": 64,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "9115-piano.wav",
+            "sha256": "10236410784098188e60e3bc311a55df009cba55b32b3082a2a4d93d69272cc2"
+          }
+        ]
+      },
+      "id": "9115-piano",
+      "instrument": "piano",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "9115-piano.wav",
+            "sha256": "10236410784098188e60e3bc311a55df009cba55b32b3082a2a4d93d69272cc2"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n66 0 7\n66 8 9\n64 9 11\n59 11 14\n57 14 16\n61 16 21\n61 22 24\n59 24 30\n68 32 39\n71 40 42\n69 42 44\n68 44 46\n69 46 47\n71 48 55\n66 56 57\n68 57 58\n69 58 60\n68 60 62\n66 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 66,
+            "onset": 0.0,
+            "offset": 1.75
+          },
+          {
+            "pitch": 66,
+            "onset": 2.0,
+            "offset": 2.25
+          },
+          {
+            "pitch": 64,
+            "onset": 2.25,
+            "offset": 2.75
+          },
+          {
+            "pitch": 59,
+            "onset": 2.75,
+            "offset": 3.5
+          },
+          {
+            "pitch": 57,
+            "onset": 3.5,
+            "offset": 4.0
+          },
+          {
+            "pitch": 61,
+            "onset": 4.0,
+            "offset": 5.25
+          },
+          {
+            "pitch": 61,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 59,
+            "onset": 6.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 68,
+            "onset": 8.0,
+            "offset": 9.75
+          },
+          {
+            "pitch": 71,
+            "onset": 10.0,
+            "offset": 10.5
+          },
+          {
+            "pitch": 69,
+            "onset": 10.5,
+            "offset": 11.0
+          },
+          {
+            "pitch": 68,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 69,
+            "onset": 11.5,
+            "offset": 11.75
+          },
+          {
+            "pitch": 71,
+            "onset": 12.0,
+            "offset": 13.75
+          },
+          {
+            "pitch": 66,
+            "onset": 14.0,
+            "offset": 14.25
+          },
+          {
+            "pitch": 68,
+            "onset": 14.25,
+            "offset": 14.5
+          },
+          {
+            "pitch": 69,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 68,
+            "onset": 15.0,
+            "offset": 15.5
+          },
+          {
+            "pitch": 66,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "212-acoustic_guitar.wav",
+            "sha256": "c3cf04e72b413057d83f7850c3736312e893692dbabcc1f69cec47b0b76e4a55"
+          }
+        ]
+      },
+      "id": "212-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "212-acoustic_guitar.wav",
+            "sha256": "c3cf04e72b413057d83f7850c3736312e893692dbabcc1f69cec47b0b76e4a55"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n67 0 2\n59 2 4\n45 4 6\n59 6 7\n45 7 8\n67 8 10\n45 10 11\n67 12 14\n62 14 15\n64 15 16\n66 16 20\n45 20 22\n66 22 24\n57 24 26\n45 26 28\n69 28 32\n64 32 36\n57 36 37\n48 38 40\n69 40 44\n60 44 48\n66 48 52\n47 52 54\n66 54 55\n66 56 58\n35 58 60\n71 60 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 67,
+            "onset": 0.0,
+            "offset": 0.5
+          },
+          {
+            "pitch": 59,
+            "onset": 0.5,
+            "offset": 1.0
+          },
+          {
+            "pitch": 45,
+            "onset": 1.0,
+            "offset": 1.5
+          },
+          {
+            "pitch": 59,
+            "onset": 1.5,
+            "offset": 1.75
+          },
+          {
+            "pitch": 45,
+            "onset": 1.75,
+            "offset": 2.0
+          },
+          {
+            "pitch": 67,
+            "onset": 2.0,
+            "offset": 2.5
+          },
+          {
+            "pitch": 45,
+            "onset": 2.5,
+            "offset": 2.75
+          },
+          {
+            "pitch": 67,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 62,
+            "onset": 3.5,
+            "offset": 3.75
+          },
+          {
+            "pitch": 64,
+            "onset": 3.75,
+            "offset": 4.0
+          },
+          {
+            "pitch": 66,
+            "onset": 4.0,
+            "offset": 5.0
+          },
+          {
+            "pitch": 45,
+            "onset": 5.0,
+            "offset": 5.5
+          },
+          {
+            "pitch": 66,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 57,
+            "onset": 6.0,
+            "offset": 6.5
+          },
+          {
+            "pitch": 45,
+            "onset": 6.5,
+            "offset": 7.0
+          },
+          {
+            "pitch": 69,
+            "onset": 7.0,
+            "offset": 8.0
+          },
+          {
+            "pitch": 64,
+            "onset": 8.0,
+            "offset": 9.0
+          },
+          {
+            "pitch": 57,
+            "onset": 9.0,
+            "offset": 9.25
+          },
+          {
+            "pitch": 48,
+            "onset": 9.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 69,
+            "onset": 10.0,
+            "offset": 11.0
+          },
+          {
+            "pitch": 60,
+            "onset": 11.0,
+            "offset": 12.0
+          },
+          {
+            "pitch": 66,
+            "onset": 12.0,
+            "offset": 13.0
+          },
+          {
+            "pitch": 47,
+            "onset": 13.0,
+            "offset": 13.5
+          },
+          {
+            "pitch": 66,
+            "onset": 13.5,
+            "offset": 13.75
+          },
+          {
+            "pitch": 66,
+            "onset": 14.0,
+            "offset": 14.5
+          },
+          {
+            "pitch": 35,
+            "onset": 14.5,
+            "offset": 15.0
+          },
+          {
+            "pitch": 71,
+            "onset": 15.0,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "5094-electric_guitar.wav",
+            "sha256": "2510dec778c8aea859b1dbc070688caa668a0586b8a1974bc69ba0154b5acb3f"
+          }
+        ]
+      },
+      "id": "5094-electric_guitar",
+      "instrument": "electric_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "5094-electric_guitar.wav",
+            "sha256": "2510dec778c8aea859b1dbc070688caa668a0586b8a1974bc69ba0154b5acb3f"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n53 5 11\n53 11 13\n53 13 15\n43 15 24\n45 24 27\n47 27 28\n47 29 31\n48 31 46\n43 46 47\n43 48 61\n52 61 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 53,
+            "onset": 1.25,
+            "offset": 2.75
+          },
+          {
+            "pitch": 53,
+            "onset": 2.75,
+            "offset": 3.25
+          },
+          {
+            "pitch": 53,
+            "onset": 3.25,
+            "offset": 3.75
+          },
+          {
+            "pitch": 43,
+            "onset": 3.75,
+            "offset": 6.0
+          },
+          {
+            "pitch": 45,
+            "onset": 6.0,
+            "offset": 6.75
+          },
+          {
+            "pitch": 47,
+            "onset": 6.75,
+            "offset": 7.0
+          },
+          {
+            "pitch": 47,
+            "onset": 7.25,
+            "offset": 7.75
+          },
+          {
+            "pitch": 48,
+            "onset": 7.75,
+            "offset": 11.5
+          },
+          {
+            "pitch": 43,
+            "onset": 11.5,
+            "offset": 11.75
+          },
+          {
+            "pitch": 43,
+            "onset": 12.0,
+            "offset": 15.25
+          },
+          {
+            "pitch": 52,
+            "onset": 15.25,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "3349-acoustic_guitar.wav",
+            "sha256": "d844d048d0a3f64d58d7ce724099f2977ffd77243d790e0247bb1fac55c4f34a"
+          }
+        ]
+      },
+      "id": "3349-acoustic_guitar",
+      "instrument": "acoustic_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "3349-acoustic_guitar.wav",
+            "sha256": "d844d048d0a3f64d58d7ce724099f2977ffd77243d790e0247bb1fac55c4f34a"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    },
+    {
+      "prompt": "Transcribe the attached monophonic instrumental audio precisely.\nReturn only whitespace-separated note rows with this header:\nmidi onset_step offset_step\nEach following row must contain an integer MIDI pitch (C4 is MIDI 60;\npitches must be in A0-C8, MIDI 21-108), then integer onset_step\nand offset_step. Steps use the dataset's 4-steps-per-quarter-note grid\n(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.\nTempo is 120 BPM; steps = seconds * 120. Audio duration is\n17 beats, so all times must satisfy\n0 <= onset_step < offset_step <= floor(17 * 4).\nUse one row per note, ordered by onset, without overlap.\nPreserve initial rests, gaps, and separate re-attacks of the same pitch.\nEstimate actual note releases; do not transcribe reverberation or instrument\nrelease tails as extra notes.\nFor silence, return ONLY the header. Do not include explanations, Markdown,\nJSON, MIDI data, scientific pitch names, beats, or extra columns.",
+      "raw_response": "midi onset_step offset_step\n74 0 3\n74 3 6\n74 6 8\n74 9 12\n75 12 14\n75 14 15\n62 15 16\n72 16 19\n72 19 22\n72 22 24\n72 25 28\n74 28 30\n74 30 31\n60 31 32\n72 32 35\n72 35 38\n72 38 40\n72 41 44\n74 44 46\n74 46 47\n60 47 48\n62 48 49\n64 49 51\n64 51 52\n70 52 54\n68 54 55\n64 55 56\n64 57 58\n76 58 62\n78 62 64\n",
+      "prediction": {
+        "notes": [
+          {
+            "pitch": 74,
+            "onset": 0.0,
+            "offset": 0.75
+          },
+          {
+            "pitch": 74,
+            "onset": 0.75,
+            "offset": 1.5
+          },
+          {
+            "pitch": 74,
+            "onset": 1.5,
+            "offset": 2.0
+          },
+          {
+            "pitch": 74,
+            "onset": 2.25,
+            "offset": 3.0
+          },
+          {
+            "pitch": 75,
+            "onset": 3.0,
+            "offset": 3.5
+          },
+          {
+            "pitch": 75,
+            "onset": 3.5,
+            "offset": 3.75
+          },
+          {
+            "pitch": 62,
+            "onset": 3.75,
+            "offset": 4.0
+          },
+          {
+            "pitch": 72,
+            "onset": 4.0,
+            "offset": 4.75
+          },
+          {
+            "pitch": 72,
+            "onset": 4.75,
+            "offset": 5.5
+          },
+          {
+            "pitch": 72,
+            "onset": 5.5,
+            "offset": 6.0
+          },
+          {
+            "pitch": 72,
+            "onset": 6.25,
+            "offset": 7.0
+          },
+          {
+            "pitch": 74,
+            "onset": 7.0,
+            "offset": 7.5
+          },
+          {
+            "pitch": 74,
+            "onset": 7.5,
+            "offset": 7.75
+          },
+          {
+            "pitch": 60,
+            "onset": 7.75,
+            "offset": 8.0
+          },
+          {
+            "pitch": 72,
+            "onset": 8.0,
+            "offset": 8.75
+          },
+          {
+            "pitch": 72,
+            "onset": 8.75,
+            "offset": 9.5
+          },
+          {
+            "pitch": 72,
+            "onset": 9.5,
+            "offset": 10.0
+          },
+          {
+            "pitch": 72,
+            "onset": 10.25,
+            "offset": 11.0
+          },
+          {
+            "pitch": 74,
+            "onset": 11.0,
+            "offset": 11.5
+          },
+          {
+            "pitch": 74,
+            "onset": 11.5,
+            "offset": 11.75
+          },
+          {
+            "pitch": 60,
+            "onset": 11.75,
+            "offset": 12.0
+          },
+          {
+            "pitch": 62,
+            "onset": 12.0,
+            "offset": 12.25
+          },
+          {
+            "pitch": 64,
+            "onset": 12.25,
+            "offset": 12.75
+          },
+          {
+            "pitch": 64,
+            "onset": 12.75,
+            "offset": 13.0
+          },
+          {
+            "pitch": 70,
+            "onset": 13.0,
+            "offset": 13.5
+          },
+          {
+            "pitch": 68,
+            "onset": 13.5,
+            "offset": 13.75
+          },
+          {
+            "pitch": 64,
+            "onset": 13.75,
+            "offset": 14.0
+          },
+          {
+            "pitch": 64,
+            "onset": 14.25,
+            "offset": 14.5
+          },
+          {
+            "pitch": 76,
+            "onset": 14.5,
+            "offset": 15.5
+          },
+          {
+            "pitch": 78,
+            "onset": 15.5,
+            "offset": 16.0
+          }
+        ]
+      },
+      "invalid_reason": null,
+      "status": "valid",
+      "elapsed_seconds": 0.0,
+      "api_elapsed_seconds": 0.0,
+      "cache_hit": false,
+      "source": "external:chatgpt",
+      "prompt_tokens": null,
+      "token_usage_reason": "External transcript has no provider-reported usage.",
+      "cached_api_elapsed_seconds": null,
+      "attempts": [],
+      "input_provenance": {
+        "transcript_sha256": "0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04",
+        "shown_inputs": [
+          {
+            "name": "3039-electric_guitar.wav",
+            "sha256": "6ea6533a2f79e522da7e4f5310dfbfd375ac0e03f307437e0a61ed1766b4a1f8"
+          }
+        ]
+      },
+      "id": "3039-electric_guitar",
+      "instrument": "electric_guitar",
+      "prompt_length_chars": 953,
+      "external": {
+        "model_environment": {
+          "model": "gpt-6.3-astra",
+          "product": "ChatGPT",
+          "interface": "web"
+        },
+        "conversation_state": "fresh conversation",
+        "tool_use": [],
+        "shown_inputs": [
+          {
+            "name": "3039-electric_guitar.wav",
+            "sha256": "6ea6533a2f79e522da7e4f5310dfbfd375ac0e03f307437e0a61ed1766b4a1f8"
+          }
+        ],
+        "model": "gpt-6.3-astra"
+      }
+    }
+  ],
+  "summary": {
+    "completed_examples": 20,
+    "invalid_count": 0,
+    "total_elapsed_seconds": 0.013773417002084898,
+    "seconds_per_example": 0.0006886708501042449,
+    "api_elapsed_seconds": 0.0,
+    "api_seconds_per_example": null,
+    "cache_hits": 0,
+    "cache_elapsed_seconds": 0,
+    "new_prompt_tokens": 0,
+    "token_usage_reason": null
+  }
+}
