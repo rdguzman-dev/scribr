@@ -105,8 +105,8 @@ each example, we start a fresh isolated conversation, upload the committed WAV
 file directly without resynthesis or file substitution, and send a prompt
 specifying the tempo, duration, and notation rules; the model returns a
 CSV-like table of pitch, onset, and offset in quarter-note beats. Tools were
-allowed but not used. This web-interface run is a separate external baseline
-rather than a direct API arm.
+allowed and used by the model (specifically, code execution). This web-interface
+run is a separate external baseline rather than a direct API arm.
 
 ## Limitations
 
