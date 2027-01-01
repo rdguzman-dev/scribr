@@ -13,6 +13,9 @@ the base instructions without Qwen's timing suffix.
 | `v1-control` | Reword the table request without changing meaning. | Measure sensitivity to a neutral wording change. |
 | `v2-attacks` | Emphasize every separate audible re-attack. | Reduce merged or omitted repeated notes. |
 | `v3-timing` | Add a per-timestamp seconds-to-beats check. | Reduce timing-unit errors and improve onset matching. |
+| `v4-midi-events` | Use continuous-time MIDI note rows instead of scientific pitch names. | MIDI numbers will reduce pitch-name errors while preserving timing. |
+| `v5-step-events` | Use integer 16th-note step indices instead of decimal beat times. | Native integer steps will reduce timing conversion and onset drift errors. |
+| `v6-step-tokens` | Use a fixed-length 64-token dataset pitch sequence. | The fixed 64-step token grid will improve quantized onset and offset accuracy. |
 
 ## Validation protocol
 
@@ -101,3 +104,42 @@ The historical study records
 generated artifacts are not present in this checkout. Selected IDs
 were verified against the historical record; byte-for-byte WAV equality with
 that older run could not be independently checked.
+
+
+## GPT-6.3 Astra controlled experiment (issue #188)
+
+The full staged protocol, arms, fixed/isolated variables, repeat counts,
+selection thresholds, request/cost caps, and held-out gate are in
+[`ASTRA_PROTOCOL.md`](ASTRA_PROTOCOL.md). The offline harness, parser checks,
+error analysis, timbre materialization, and external-transcript scoring are
+implemented; no live #188 runs have been executed yet.
+
+### Confirmed observations
+
+Confirmed from the saved `openai-human-rerun` and `openai-validation`
+artifacts, not inferred from this code change:
+
+- On the 20-example human subset, electric guitar and violin have
+  `F-measure_no_offset` near zero while `Onset_F-measure` is substantially
+  higher.
+- Two repeat runs on identical inputs differ: primary F1 `0.2175` versus
+  `0.1740`.
+
+### Hypothesis registry (unconfirmed)
+
+| Arm | Hypothesis | Status |
+| --- | --- | --- |
+| `v4-midi-events` | Simplified MIDI rows reduce pitch-name errors without changing timing semantics. | Hypothesis; Stage 1 screen pending. |
+| `v5-step-events` | Integer step indices remove seconds-to-beats conversion and timing drift. | Hypothesis; Stage 1 screen pending. |
+| `v6-step-tokens` | Fixed 64-token sequences improve quantized onset and offset alignment. | Hypothesis; Stage 1 screen pending. |
+| Effort/budget factorial | `high` effort and a larger output budget reduce truncation and pitch errors independently. | Hypothesis; Stage 1b pending. |
+| CQT / audio+CQT | A fixed MIDI-aligned spectrogram improves pitch accuracy and timing drift. | Hypothesis; Stage 1c pending. |
+| Timbre sensitivity | Errors differ across piano, guitars, violin, and pure sine. | Hypothesis; Stage 2b pending. |
+| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Hypothesis; evaluated as separate baselines. |
+
+### Dropped configurations
+
+No #188 configurations have been dropped yet because no live runs have been
+executed. Record every dropped arm here with its hypothesis, scores, paired
+deltas, invalid/failure counts, error analysis, and reason for dropping; keep
+the prompt version and artifacts.
