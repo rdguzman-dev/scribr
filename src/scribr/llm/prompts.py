@@ -42,6 +42,56 @@ _TIMING = (
 )
 
 
+_MIDI_EVENTS = """Transcribe the attached monophonic instrumental audio precisely.
+Return only whitespace-separated note rows with this header:
+midi onset offset
+Each following row must contain an integer MIDI pitch (C4 is MIDI 60;
+pitches must be in A0-C8, MIDI {minimum}-{maximum}), then onset and offset.
+Onset and offset are continuous quarter-note beats from the FIRST AUDIO
+SAMPLE, not seconds. Tempo is {tempo:.12g} BPM; beats = seconds * {tempo:.12g}
+/ 60. Audio duration is {duration_beats:.12g} beats. All times must be finite,
+0 <= onset < offset <= {duration_beats:.12g}.
+Use decimal numbers and one row per note, ordered by onset, without overlap.
+Preserve initial rests, gaps, and separate re-attacks of the same pitch.
+Estimate actual note releases; do not transcribe reverberation or instrument
+release tails as extra notes. Do not force timings onto a grid.
+For silence, return ONLY the header. Do not include explanations, Markdown,
+JSON, MIDI data, scientific pitch names, or extra columns."""
+
+_STEP_EVENTS = """Transcribe the attached monophonic instrumental audio precisely.
+Return only whitespace-separated note rows with this header:
+midi onset_step offset_step
+Each following row must contain an integer MIDI pitch (C4 is MIDI 60;
+pitches must be in A0-C8, MIDI {minimum}-{maximum}), then integer onset_step
+and offset_step. Steps use the dataset's 4-steps-per-quarter-note grid
+(16th-note steps): beat = step / 4. Step zero is the FIRST AUDIO SAMPLE.
+Tempo is {tempo:.12g} BPM; steps = seconds * {tempo:.12g}. Audio duration is
+{duration_beats:.12g} beats, so all times must satisfy
+0 <= onset_step < offset_step <= floor({duration_beats:.12g} * 4).
+Use one row per note, ordered by onset, without overlap.
+Preserve initial rests, gaps, and separate re-attacks of the same pitch.
+Estimate actual note releases; do not transcribe reverberation or instrument
+release tails as extra notes.
+For silence, return ONLY the header. Do not include explanations, Markdown,
+JSON, MIDI data, scientific pitch names, beats, or extra columns."""
+
+_STEP_TOKENS = """Transcribe the attached monophonic instrumental audio as a fixed-length
+dataset pitch sequence. Return ONLY one line of exactly 64 space-separated
+integers using the dataset's 4-steps-per-quarter-note grid (16th-note steps):
+- 21-108 starts a note at that integer MIDI pitch (C4 is MIDI 60).
+- 128 continues the currently sounding note.
+- 129 means no note is sounding.
+A new pitch token ends the previous note and starts the new one. The 64 tokens
+cover the first 16 quarter-note beats (4 bars) from the FIRST AUDIO SAMPLE.
+Tempo is {tempo:.12g} BPM; steps = seconds * {tempo:.12g}. Audio duration is
+{duration_beats:.12g} beats.
+Preserve initial rests, gaps, and separate re-attacks of the same pitch.
+Estimate actual note releases; do not transcribe reverberation or instrument
+release tails as extra notes.
+For silence, return 64 copies of 129. Do not include explanations, Markdown,
+JSON, commas, brackets, scientific pitch names, or any other tokens."""
+
+
 @dataclass(frozen=True, slots=True)
 class PromptVersion:
     """A scored template must be retained unchanged, even when it loses."""
@@ -49,6 +99,7 @@ class PromptVersion:
     change: str
     hypothesis: str
     templates: Mapping[str, str]
+    output_format: str = "note_table"
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -131,12 +182,48 @@ _V3 = PromptVersion(
     ),
 )
 
+# v4 changes only the output format to simplified continuous-time MIDI note
+# events. The hypothesis is that removing scientific pitch names reduces pitch
+# transcription mistakes without changing timing semantics.
+_V4 = PromptVersion(
+    "Use continuous-time MIDI note rows instead of scientific pitch names.",
+    "MIDI numbers will reduce pitch-name errors while preserving timing.",
+    _templates(_MIDI_EVENTS),
+    output_format="midi_events",
+)
+
+# v5 changes only the output format to quantization-aware integer step events.
+# The hypothesis is that expressing times in the dataset's native steps removes
+# seconds-to-beats conversion and onset drift errors.
+_V5 = PromptVersion(
+    "Use integer 16th-note step indices instead of decimal beat times.",
+    "Native integer steps will reduce timing conversion and onset drift errors.",
+    _templates(_STEP_EVENTS),
+    output_format="step_events",
+)
+
+# v6 changes only the output format to fixed-length 64-step dataset token
+# sequences. The hypothesis is that the fixed grid and token vocabulary match
+# the quantized target and improve onset and offset alignment.
+_V6 = PromptVersion(
+    "Use a fixed-length 64-token dataset pitch sequence.",
+    (
+        "The fixed 64-step token grid will improve quantized onset and "
+        "offset accuracy."
+    ),
+    _templates(_STEP_TOKENS),
+    output_format="step_tokens",
+)
+
 PROMPT_VERSIONS: Mapping[str, PromptVersion] = MappingProxyType(
     {
         "v0": _V0,
         "v1-control": _V1,
         "v2-attacks": _V2,
         "v3-timing": _V3,
+        "v4-midi-events": _V4,
+        "v5-step-events": _V5,
+        "v6-step-tokens": _V6,
     }
 )
 

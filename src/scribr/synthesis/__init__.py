@@ -1,6 +1,7 @@
 """On-demand audio synthesis of Scribr melodies."""
 
 from .instruments import INSTRUMENT_PROGRAMS, Instrument
+from .sine import render_sine_control
 from .synthesizer import (
     DEFAULT_GAIN,
     DEFAULT_PROGRAM,
@@ -24,5 +25,6 @@ __all__ = [
     "SOUNDFONT_ENV_VAR",
     "Instrument",
     "Synthesizer",
+    "render_sine_control",
     "validate_synthesis_parameters",
 ]

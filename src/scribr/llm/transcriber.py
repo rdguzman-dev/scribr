@@ -1,5 +1,6 @@
 """Audio transcription with bounded provider requests and caching."""
 
+import hashlib
 import math
 import os
 import time
@@ -16,7 +17,11 @@ from scribr.transcription import validate_transcription_inputs
 from scribr.wav import encode_wav
 
 from .cache import ResponseCache
-from .openai import OpenAIAPIError
+from .openai import (
+    OPENAI_REASONING_EFFORT,
+    OPENAI_REASONING_EFFORTS,
+    OpenAIAPIError,
+)
 from .openai import generate_note_table as generate_openai_note_table
 from .prompts import (
     DEFAULT_PROMPT_VERSION,
@@ -26,7 +31,12 @@ from .prompts import (
 from .qwen import QwenAPIError
 from .qwen import generate_note_table as generate_qwen_note_table
 from .record import RequestRecord, TranscriptionRecord
-from .table import parse_response
+from .representations import (
+    INPUT_REPRESENTATIONS,
+    derived_input_hashes,
+    render_cqt_png,
+)
+from .table import parse_response_for_version
 
 # Leave room for base64 and request metadata below the inline request limit.
 _MAX_WAV_BYTES = 10 * 1024 * 1024
@@ -59,6 +69,10 @@ class LLMConfig:
         silence_threshold: Normalized amplitude floor for optional cropping.
             Two PCM16 steps exclude FluidSynth's low-level dither.
         prompt_version: Immutable prompt registry ID; defaults to `v0`.
+        reasoning_effort: OpenAI reasoning effort; defaults to `medium`.
+        input_representation: `audio`, `cqt`, or `audio_cqt`. The CQT is a
+            deterministic MIDI-aligned spectrogram; non-audio inputs require
+            the OpenAI provider.
     """
 
     model: str | None = None
@@ -73,11 +87,27 @@ class LLMConfig:
     trim_leading_silence: bool = False
     silence_threshold: float = 2 / 32768
     prompt_version: str = DEFAULT_PROMPT_VERSION
+    reasoning_effort: str = OPENAI_REASONING_EFFORT
+    input_representation: str = "audio"
 
     def __post_init__(self) -> None:
         get_prompt_version(self.prompt_version)
         if self.provider not in ("openai", "qwen"):
             raise ValueError("provider must be openai or qwen")
+        if self.reasoning_effort not in OPENAI_REASONING_EFFORTS:
+            raise ValueError(
+                "reasoning_effort must be one of "
+                + ", ".join(OPENAI_REASONING_EFFORTS)
+            )
+        if self.input_representation not in INPUT_REPRESENTATIONS:
+            raise ValueError(
+                "input_representation must be one of "
+                + ", ".join(INPUT_REPRESENTATIONS)
+            )
+        if self.provider != "openai" and self.input_representation != "audio":
+            raise ValueError(
+                "non-audio input representations require provider='openai'"
+            )
 
         if self.provider == "qwen":
             base_url = self.qwen_base_url or os.getenv("QWEN_BASE_URL")
@@ -192,6 +222,8 @@ class LLMTranscriber:
             prompt_version=self.config.prompt_version,
             max_output_tokens=self.config.max_output_tokens,
             qwen_base_url=self.config.qwen_base_url,
+            reasoning_effort=self.config.reasoning_effort,
+            input_representation=self.config.input_representation,
         )
         self._client = client
         self._owns_client = False
@@ -249,12 +281,15 @@ class LLMTranscriber:
     ) -> Melody:
         (
             wav,
+            image_png,
             duration,
             time_origin,
             prompt,
             silent,
+            provenance,
         ) = self._prepare_request(audio, sample_rate, tempo)
         record.prompt = prompt
+        record.input_provenance = provenance
         if self.on_prompt is not None:
             self.on_prompt(prompt)
 
@@ -270,12 +305,20 @@ class LLMTranscriber:
                 "model ID"
             )
 
-        cache_path = self.cache.path(wav, prompt)
+        cache_path = self.cache.path(
+            wav,
+            prompt,
+            image_png=image_png,
+            derived_input_sha256=(
+                provenance if image_png is not None else None
+            ),
+        )
         cached = self.cache.read(
             cache_path,
             duration,
             quantize=self.config.quantize,
             time_origin=time_origin,
+            prompt_version=self.config.prompt_version,
         )
         if cached is not None:
             self.cache_hits += 1
@@ -293,6 +336,11 @@ class LLMTranscriber:
             "qwen": "Qwen",
         }[self.config.provider]
         repair = ""
+        audio_payload = (
+            wav
+            if self.config.input_representation in ("audio", "audio_cqt")
+            else None
+        )
         for attempt in range(self.config.max_attempts):
             self._wait_for_rate_limit()
             request = RequestRecord(prompt + repair)
@@ -301,10 +349,16 @@ class LLMTranscriber:
             try:
                 self.api_calls += 1
                 text = self._request_text(
-                    client, model, prompt + repair, wav, request
+                    client,
+                    model,
+                    prompt + repair,
+                    audio_payload,
+                    request,
+                    image_png=image_png,
                 )
 
-                melody = parse_response(
+                melody = parse_response_for_version(
+                    self.config.prompt_version,
                     text,
                     duration,
                     quantize=self.config.quantize,
@@ -347,7 +401,16 @@ class LLMTranscriber:
                 record.collect_attempts()
 
             if request.status == "valid":
-                self.cache.write(cache_path, text, record)
+                self.cache.write(
+                    cache_path,
+                    text,
+                    record,
+                    provenance={
+                        **provenance,
+                        "reasoning_effort": self.config.reasoning_effort,
+                        "max_output_tokens": self.config.max_output_tokens,
+                    },
+                )
                 return melody
 
             if attempt + 1 < self.config.max_attempts:
@@ -364,12 +427,20 @@ class LLMTranscriber:
         audio: np.ndarray,
         sample_rate: int,
         tempo: float,
-    ) -> tuple[bytes, float, float, str, bool]:
-        """Validate a clip and build its WAV payload and prompt.
+    ) -> tuple[
+        bytes,
+        bytes | None,
+        float,
+        float,
+        str,
+        bool,
+        dict[str, object],
+    ]:
+        """Validate a clip and build its WAV payload, representation, prompt.
 
         Returns:
-            A tuple of `wav`, `duration`, `time_origin`, `prompt`, and
-            `silent`.
+            A tuple of `wav`, `image_png`, `duration`, `time_origin`,
+            `prompt`, `silent`, and input provenance.
         """
         waveform = validate_transcription_inputs(audio, sample_rate, tempo)
 
@@ -396,6 +467,16 @@ class LLMTranscriber:
                 "use shorter clips"
             )
 
+        representation = self.config.input_representation
+        image_png = None
+        if representation in ("cqt", "audio_cqt") and not silent:
+            image_png = render_cqt_png(waveform, sample_rate, tempo)
+        provenance: dict[str, object] = derived_input_hashes(
+            hashlib.sha256(wav).hexdigest(),
+            representation,
+            image_png=image_png,
+        )
+
         duration = waveform.size / sample_rate * tempo / 60
         prompt = transcription_prompt(
             tempo,
@@ -403,18 +484,30 @@ class LLMTranscriber:
             version=self.config.prompt_version,
             provider=self.config.provider,
         )
-        return wav, duration, time_origin, prompt, silent
+        return (
+            wav,
+            image_png,
+            duration,
+            time_origin,
+            prompt,
+            silent,
+            provenance,
+        )
 
     def _request_text(
         self,
         client: httpx2.Client,
         model: str,
         prompt: str,
-        wav: bytes,
+        wav: bytes | None,
         record: RequestRecord,
+        *,
+        image_png: bytes | None,
     ) -> str:
         """Run one provider attempt and return its response text."""
         if self.config.provider == "qwen":
+            if wav is None:
+                raise ValueError("Qwen requires audio input")
             return generate_qwen_note_table(
                 client,
                 model,
@@ -431,6 +524,8 @@ class LLMTranscriber:
             prompt,
             wav,
             max_output_tokens=self.config.max_output_tokens,
+            reasoning_effort=self.config.reasoning_effort,
+            image_png=image_png,
             record=record,
         )
 
