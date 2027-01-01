@@ -447,19 +447,44 @@ External runs are recorded as transcript JSON files with schema version 1:
 protocol (`chatgpt` or `tool_assisted`), model/environment, parameters, exact
 prompt version, and per example the exact prompt, shown input name/SHA-256
 pairs, model environment, conversation state, tool use list, and raw response.
-Score a transcript offline with the same versioned parser and metrics:
+Prepare a ChatGPT-interface run with exact per-example prompts and empty
+response files:
 
 ```bash
+uv run python -m experiments.llm.chatgpt prepare \
+  --manifest experiments/human_baseline/artifacts/manifest.json \
+  --output-dir experiments/llm/artifacts/astra-chatgpt/prepared \
+  --prompt-version v0 --model gpt-6.3-astra
+```
+
+`prompt_packet.md` lists the manifest WAVs, shown names, SHA-256 digests, and
+exact prompts in manifest order. For each example, start a fresh conversation,
+upload only the listed committed WAV directly, paste the exact prompt, and
+save the raw response in the listed `responses/<id>.txt` file. Never show
+reference notes. If a conversation uses a tool, edit `prepared.json` before
+collecting to set `protocol` to `tool_assisted`, record the `tool_use` entries,
+and fill in the exact environment or conversation state.
+
+After all response files are filled, collect the transcript and score it
+offline with the same versioned parser and metrics:
+
+```bash
+uv run python -m experiments.llm.chatgpt collect \
+  --prepared experiments/llm/artifacts/astra-chatgpt/prepared/prepared.json \
+  --output experiments/llm/artifacts/astra-chatgpt/transcript.json
 uv run python -m experiments.llm.external \
-  --transcript path/to/transcript.json \
-  --manifest path/to/manifest.json \
+  --transcript experiments/llm/artifacts/astra-chatgpt/transcript.json \
+  --manifest experiments/human_baseline/artifacts/manifest.json \
   --output-dir experiments/llm/artifacts/astra-chatgpt/runs/v0/external-01
 ```
 
 The scorer copies the raw transcript into the run directory, validates
-provenance, writes standard `responses.json`, predictions, and reports, and
-makes no harness API requests. Tool-assisted transcription is a separate
-baseline and is never mixed with direct API arms.
+provenance including each manifest WAV SHA-256 in the shown inputs, writes
+standard `responses.json`, predictions, and reports, and makes no harness API
+requests. Tool-assisted transcription is a separate baseline and is never
+mixed with direct API arms. The completed GPT-6.3 Astra human-subset run and
+its concrete procedure are recorded in
+[`results/astra_chatgpt`](results/astra_chatgpt/README.md).
 
 ## Human evaluation subset
 
