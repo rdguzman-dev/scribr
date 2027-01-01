@@ -135,7 +135,7 @@ artifacts, not inferred from this code change:
 | Effort/budget factorial | `high` effort and a larger output budget reduce truncation and pitch errors independently. | Hypothesis; Stage 1b pending. |
 | CQT / audio+CQT | A fixed MIDI-aligned spectrogram improves pitch accuracy and timing drift. | Hypothesis; Stage 1c pending. |
 | Timbre sensitivity | Errors differ across piano, guitars, violin, and pure sine. | Hypothesis; Stage 2b pending. |
-| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Hypothesis; evaluated as separate baselines. |
+| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Descriptively supported on the human evaluation subset: ChatGPT-interface audio primary/offset-aware F1 `0.7607`/`0.7438` (20/20 valid, 0 tools) vs. direct API human-subset audio `0.2175`/`0.2005`; not controlled because preprocessing and interface settings differ. Kept as a separate baseline. |
 
 ### Dropped configurations
 
@@ -143,3 +143,116 @@ No #188 configurations have been dropped yet because no live runs have been
 executed. Record every dropped arm here with its hypothesis, scores, paired
 deltas, invalid/failure counts, error analysis, and reason for dropping; keep
 the prompt version and artifacts.
+
+## ChatGPT interface baseline on the human evaluation subset (issue #190)
+
+On January 1, 2027, GPT-6.3 Astra ran through the official ChatGPT web
+interface on the finalized 20-example human evaluation subset
+(`experiments/human_baseline/artifacts/manifest.json`, manifest SHA-256
+`0bd81723f091d4975506bce4cd5f285bb34e3dbe29c4cab2fde7a1a8806357c0`).
+The run used the immutable `v0` prompt with audio input, a fresh isolated
+conversation per example, and the committed manifest WAVs uploaded directly
+without resynthesis, file substitution, or leading-silence trimming. No
+reference notes were shown. The recorded environment is `{"product":
+"ChatGPT", "interface": "web", "model": "gpt-6.3-astra", "tools_allowed":
+true}`; all 20 examples recorded `conversation_state` as `fresh conversation`
+and an empty `tool_use` list, so the protocol is `chatgpt` rather than
+`tool_assisted`. The run used 20 conversations (one user turn and one
+assistant response each) and no harness API requests. Prompt parameters were
+audio input, 0.25-beat quantization, and time origin `0.0`; the web interface
+exposed no generation settings, so `generation_options` remains empty.
+
+The 20 responses were collected into an external transcript (SHA-256
+`3249ad692e6b91209d42e450a946e46944bd1aa10764c167cc846b545578447b`) and
+scored offline with `experiments/llm/external.py`. All 20 examples produced
+valid note tables: 0 invalid outputs and 0 failures. The transcript and scored
+run are preserved under
+`experiments/llm/results/astra_chatgpt/runs/v0/external-01/`, and the
+concrete run procedure is in `experiments/llm/results/astra_chatgpt/README.md`.
+
+| Metric | Score |
+| --- | ---: |
+| `F-measure_no_offset` | 0.7607 |
+| `Precision_no_offset` | 0.7635 |
+| `Recall_no_offset` | 0.7581 |
+| `F-measure` | 0.7438 |
+| `Onset_F-measure` | 0.9962 |
+| `Offset_F-measure` | 0.9851 |
+
+Per-instrument primary and offset-aware F1:
+
+| Instrument | N | `F-measure_no_offset` | `F-measure` |
+| --- | ---: | ---: | ---: |
+| piano | 5 | 0.9500 | 0.8992 |
+| acoustic guitar | 5 | 0.9333 | 0.9333 |
+| electric guitar | 5 | 0.4167 | 0.4167 |
+| violin | 5 | 0.7430 | 0.7261 |
+| All | 20 | 0.7607 | 0.7438 |
+
+Per-example primary and offset-aware F1:
+
+| Example | Instrument | Primary F1 | Offset-aware F1 |
+| --- | --- | ---: | ---: |
+| `819-electric_guitar` | electric_guitar | 1.0000 | 1.0000 |
+| `8024-piano` | piano | 0.8750 | 0.8750 |
+| `3358-violin` | violin | 1.0000 | 1.0000 |
+| `13825-violin` | violin | 0.7475 | 0.7273 |
+| `1041-piano` | piano | 1.0000 | 1.0000 |
+| `976-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 |
+| `3070-electric_guitar` | electric_guitar | 0.2500 | 0.2500 |
+| `7164-violin` | violin | 0.0000 | 0.0000 |
+| `7623-piano` | piano | 1.0000 | 1.0000 |
+| `16559-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 |
+| `869-violin` | violin | 1.0000 | 1.0000 |
+| `6515-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 |
+| `21295-electric_guitar` | electric_guitar | 0.0000 | 0.0000 |
+| `17856-violin` | violin | 0.9677 | 0.9032 |
+| `13746-piano` | piano | 0.8906 | 0.8906 |
+| `9115-piano` | piano | 0.9841 | 0.7302 |
+| `212-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 |
+| `5094-electric_guitar` | electric_guitar | 0.0000 | 0.0000 |
+| `3349-acoustic_guitar` | acoustic_guitar | 0.6667 | 0.6667 |
+| `3039-electric_guitar` | electric_guitar | 0.8333 | 0.8333 |
+
+Offline error analysis was generated for the external run as descriptive
+evidence. Timing-independent pitch accuracy was `0.7950`, aligned pitch
+accuracy `0.8043`, mean absolute semitone error `3.3659`, octave error rate
+`0.1233` (63 notes), and mean absolute onset deviation `0.0837` beats, with
+0/20 invalid examples. Most remaining error was concentrated in
+`7164-violin`, `21295-electric_guitar`, and `5094-electric_guitar`, where
+onset F-measure was `0.9818`-`1.0000` but pitch/onset F1 was `0.0000`; the
+three errors are pitch/octave errors rather than timing misses.
+
+### Differences from the direct API baselines
+
+On the same human evaluation subset, the saved direct API audio baseline
+(`artifacts/openai-human-rerun/runs/v0/gpt-6.3-astra-v0-human-trimmed` and
+its repeat) scored primary/offset-aware F1 `0.2175`/`0.2005` and
+`0.1740`/`0.1677`, with 0 invalid outputs. The ChatGPT-interface run's
+`0.7607`/`0.7438` is `+0.5432` primary F1 above the first direct API repeat
+and `+0.5868` above the second, with per-instrument primary F1 improvements
+over the first repeat for piano (`0.9500` vs. `0.5843`), acoustic guitar
+(`0.9333` vs. `0.2570`), electric guitar (`0.4167` vs. `0.0167`), and violin
+(`0.7430` vs. `0.0122`). This is not a controlled interface comparison: the
+direct API baseline applied leading-silence trimming (its prompt duration was
+`16.9917460317` beats for the first example versus `17` for the untrimmed
+committed WAV) and recorded API settings (`medium` reasoning, `25000`
+max-output tokens, three attempts, 180-second timeout, `store: false`), while
+the web interface's generation settings were not exposed. Two direct API
+repeats also differed by `0.0435` primary F1, much less than the observed
+interface gap.
+
+The direct API Stage 3 validation baselines on the separate 20-example
+`astra_validation_config.json` manifest (seed 42) had mean primary/offset-aware
+F1 `0.1303`/`0.1055` for audio and `0.5268`/`0.2982` for `cqt`. The ChatGPT
+baseline's `0.7607`/`0.7438` is numerically higher than both, but those
+baselines use different examples and the `cqt` arm sends a fixed spectrogram
+image rather than audio only; no direct API `cqt` run exists on the human
+subset, so these differences are descriptive rather than paired comparisons.
+
+No provenance fields were omitted: the transcript records the exact prompts,
+shown input names and WAV SHA-256 hashes, model environment, fresh
+conversation state, empty tool-use lists, and raw responses. As with any
+external transcript, provider-reported token usage and API timing are
+unavailable. The run is kept as a separate external baseline and was not used
+to select prompts or generation settings.
