@@ -85,6 +85,7 @@ def prepare_chatgpt_run(
         for recording in load_recordings(manifest, manifest_dir)
     }
     examples = []
+    response_files: list[str] = []
     packet_lines = [
         "# ChatGPT interface transcription packet",
         "",
@@ -109,6 +110,7 @@ def prepare_chatgpt_run(
             provider="openai",
         )
         wav_name = Path(example.wav).name
+        response_file = f"responses/{example.id}.txt"
         entry = {
             "id": example.id,
             "wav": example.wav,
@@ -123,9 +125,10 @@ def prepare_chatgpt_run(
             },
             "conversation_state": "fresh conversation",
             "tool_use": [],
-            "response_file": f"responses/{example.id}.txt",
+            "response_file": response_file,
         }
         examples.append(entry)
+        response_files.append(response_file)
         packet_lines.extend(
             [
                 f"## {position}. `{example.id}`",
@@ -135,7 +138,7 @@ def prepare_chatgpt_run(
                     f"(shown name `{wav_name}`, SHA-256 "
                     f"`{example.wav_sha256}`)"
                 ),
-                f"- Save raw response to: `{entry['response_file']}`",
+                f"- Save raw response to: `{response_file}`",
                 "",
                 "```text",
                 prompt,
@@ -155,8 +158,8 @@ def prepare_chatgpt_run(
         "examples": examples,
     }
     output_dir.mkdir(parents=True, exist_ok=True)
-    for entry in examples:
-        response_path = output_dir / entry["response_file"]
+    for response_file in response_files:
+        response_path = output_dir / response_file
         response_path.parent.mkdir(parents=True, exist_ok=True)
         response_path.touch(exist_ok=True)
     write_json(prepared, prepared_path)
