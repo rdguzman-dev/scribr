@@ -394,3 +394,76 @@ def test_run_records_structural_validation_is_shared(
     write_json(content, path)
     with pytest.raises(ValueError, match=reason):
         compare.compare_runs(first, second)
+
+
+def test_arm_comparison_reports_allowed_setting_and_timbre_changes(
+    tmp_path: Path,
+) -> None:
+    first = _saved_run(
+        tmp_path / "first", tmp_path / "inputs", "v0", (None, None)
+    )
+    second = _saved_run(
+        tmp_path / "second", tmp_path / "inputs", "v0", (None, None)
+    )
+    for filename in ("responses.json", "report.json"):
+        path = second / filename
+        content = json.loads(path.read_text())
+        content["setup"]["generation_options"] = {
+            "temperature": 0,
+            "reasoning_effort": "high",
+            "max_output_tokens": 16384,
+        }
+        content["setup"]["input_representation"] = "audio_cqt"
+        write_json(content, path)
+    report_path = second / "report.json"
+    report = json.loads(report_path.read_text())
+    report["parameters"].update(
+        reasoning_effort="high",
+        max_output_tokens=16384,
+        input_representation="audio_cqt",
+    )
+    report["source"]["manifest"]["examples"][0]["wav_sha256"] = "changed"
+    write_json(report, report_path)
+    data = compare.compare_arm_runs(first, second)
+    differences = data["setup_differences"]
+    assert differences["parameters"]["reasoning_effort"] == {
+        "baseline": None,
+        "candidate": "high",
+    }
+    assert differences["parameters"]["input_representation"]["candidate"] == (
+        "audio_cqt"
+    )
+    assert differences["generation_options"]["max_output_tokens"][
+        "candidate"
+    ] == 16384
+    assert differences["changed_wav_ids"] == ["000-piano"]
+    assert "Arm setup differences" in compare.render_comparison(data)
+
+
+def test_arm_comparison_still_rejects_model_and_processing_changes(
+    tmp_path: Path,
+) -> None:
+    first = _saved_run(
+        tmp_path / "first", tmp_path / "inputs", "v0", (None, None)
+    )
+    second = _saved_run(
+        tmp_path / "second", tmp_path / "inputs", "v0", (None, None)
+    )
+    for filename in ("responses.json", "report.json"):
+        path = second / filename
+        content = json.loads(path.read_text())
+        content["setup"]["model"] = "other-model"
+        write_json(content, path)
+    with pytest.raises(ValueError, match="same model"):
+        compare.compare_arm_runs(first, second)
+    for filename in ("responses.json", "report.json"):
+        path = second / filename
+        content = json.loads(path.read_text())
+        content["setup"]["model"] = "offline-model"
+        write_json(content, path)
+    report_path = second / "report.json"
+    report = json.loads(report_path.read_text())
+    report["parameters"]["quantize"] = False
+    write_json(report, report_path)
+    with pytest.raises(ValueError, match="unsupported arm parameter"):
+        compare.compare_arm_runs(first, second)

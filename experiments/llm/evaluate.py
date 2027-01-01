@@ -17,8 +17,9 @@ from experiments.common.report import write_report
 from experiments.common.spec import ExperimentSpec
 from experiments.common.transcription import load_recordings
 from scribr.llm import LLMConfig, LLMTranscriber
-from scribr.llm.openai import OPENAI_REASONING_EFFORT
+from scribr.llm.openai import OPENAI_REASONING_EFFORTS
 from scribr.llm.prompts import DEFAULT_PROMPT_VERSION, PROMPT_VERSIONS
+from scribr.llm.representations import INPUT_REPRESENTATIONS
 from scribr.representation import melody_to_text
 
 from .records import RunRecords, score_run
@@ -60,7 +61,7 @@ def _generation_options(config: LLMConfig) -> dict[str, object]:
     }
     if config.provider == "openai":
         options.update(
-            reasoning_effort=OPENAI_REASONING_EFFORT,
+            reasoning_effort=config.reasoning_effort,
             store=False,
         )
     return options
@@ -94,6 +95,16 @@ def main() -> None:
     )
     parser.add_argument("--base-url", help="override QWEN_BASE_URL")
     parser.add_argument("--unquantized", action="store_true")
+    parser.add_argument(
+        "--reasoning-effort",
+        choices=OPENAI_REASONING_EFFORTS,
+        default="medium",
+    )
+    parser.add_argument(
+        "--input-representation",
+        choices=INPUT_REPRESENTATIONS,
+        default="audio",
+    )
     parser.add_argument("--trim-leading-silence", action="store_true")
     parser.add_argument("--silence-threshold", type=float, default=2 / 32768)
     parser.add_argument("--max-attempts", type=_positive_int, default=3)
@@ -116,6 +127,8 @@ def main() -> None:
         min_interval_seconds=args.min_interval_seconds,
         max_output_tokens=args.max_output_tokens,
         prompt_version=args.prompt_version,
+        reasoning_effort=args.reasoning_effort,
+        input_representation=args.input_representation,
     )
     if not config.model:
         parser.error("set LLM_MODEL or SCRIBR_LLM_MODEL, or pass --model")
@@ -173,6 +186,13 @@ def main() -> None:
             "generation_options": _generation_options(config),
             "parameters": asdict(config),
             "prompt_version": config.prompt_version,
+            "reasoning_effort": (
+                config.reasoning_effort
+                if config.provider == "openai"
+                else None
+            ),
+            "max_output_tokens": config.max_output_tokens,
+            "input_representation": config.input_representation,
             "prediction_time_unit": "quarter_note_beats",
             "selected_ids": [item.id for item in manifest.examples],
             "dataset": asdict(manifest.config.dataset),
@@ -191,6 +211,12 @@ def main() -> None:
         )
     finally:
         transcriber.close()
+
+    records.data["setup"]["derived_input_hashes"] = {
+        entry["id"]: entry.get("input_provenance", {})
+        for entry in records.data["examples"]
+    }
+    records.save()
 
     predictions_dir = run_dir / "predictions"
     predictions_dir.mkdir(parents=True, exist_ok=True)

@@ -675,3 +675,45 @@ def test_rescore_rejects_unsupported_record_schema(
         rescore.rescore_run(
             run, manifest, source, tmp_path / "rescored"
         )
+
+
+def test_cli_records_reasoning_effort_and_derived_input_hashes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, provider: MagicMock
+) -> None:
+    source, output = tmp_path / "source", tmp_path / "output"
+    manifest = _manifest(source, 1)
+    _run(
+        monkeypatch,
+        source,
+        output,
+        "--model",
+        "gpt-6.3-astra",
+        "--reasoning-effort",
+        "high",
+        "--input-representation",
+        "audio_cqt",
+        "--max-output-tokens",
+        "16384",
+        "--run-name",
+        "astra-high",
+    )
+    run = output / "runs" / "v0" / "astra-high"
+    records = json.loads((run / "responses.json").read_text())
+    report = json.loads((run / "report.json").read_text())
+    setup = records["setup"]
+    assert setup["reasoning_effort"] == "high"
+    assert setup["max_output_tokens"] == 16384
+    assert setup["input_representation"] == "audio_cqt"
+    assert setup["generation_options"]["reasoning_effort"] == "high"
+    assert setup["generation_options"]["max_output_tokens"] == 16384
+    assert setup["parameters"]["reasoning_effort"] == "high"
+    assert setup["parameters"]["input_representation"] == "audio_cqt"
+    advanced = setup["derived_input_hashes"][manifest.examples[0].id]
+    assert advanced["input_representation"] == "audio_cqt"
+    assert len(advanced["cqt_sha256"]) == 64
+    assert report["setup"] == setup
+    body = provider.post.call_args.kwargs["json"]
+    assert body["reasoning"] == {"effort": "high"}
+    assert body["max_output_tokens"] == 16384
+    types = [item["type"] for item in body["input"][0]["content"]]
+    assert types == ["input_text", "input_audio", "input_image"]

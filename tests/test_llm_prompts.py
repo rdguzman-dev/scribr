@@ -56,6 +56,36 @@ from scribr.llm.prompts import PROMPT_VERSIONS, transcription_prompt
             "v3-timing",
             "1e86cf9f17ae4f6d58444c6a2ae0ef3e91e40d2a677896f8a4ec6a8b2dece505",
         ),
+        (
+            "openai",
+            "v4-midi-events",
+            "de472d08fe357259e37ad47ef0c416dafe476d4c5e0b619be08d6aa5217de51b",
+        ),
+        (
+            "qwen",
+            "v4-midi-events",
+            "61bec119cb62668caa72070a93e7fb372c64668523472001b5e37c272bb4afcc",
+        ),
+        (
+            "openai",
+            "v5-step-events",
+            "1940d59750eb9068db0ea524bbf9117acf79d5b36fd782ce9d42421d06f98d7d",
+        ),
+        (
+            "qwen",
+            "v5-step-events",
+            "3224f5ea680a36796695a1a05d8c9888eed8917e6511423f18807da474f1583d",
+        ),
+        (
+            "openai",
+            "v6-step-tokens",
+            "ca9883c5df1295e002fb63d38464d044fb4ee1284b9b57c02c6eeeb17d4d40c5",
+        ),
+        (
+            "qwen",
+            "v6-step-tokens",
+            "e0d77bb0f86a3849e4606079bcc88e8482ccfbc5b1fc21b18ee141d02db07a32",
+        ),
     ],
 )
 def test_scored_prompts_keep_their_exact_identity(
@@ -69,6 +99,13 @@ def test_scored_prompts_keep_their_exact_identity(
     assert "reference" not in prompt.lower()
     assert "C4, 0.25, 0.75" not in prompt
     assert ("Timing check:" in prompt) == (provider == "qwen")
+
+
+def test_new_prompt_versions_declare_output_formats() -> None:
+    assert PROMPT_VERSIONS["v0"].output_format == "note_table"
+    assert PROMPT_VERSIONS["v4-midi-events"].output_format == "midi_events"
+    assert PROMPT_VERSIONS["v5-step-events"].output_format == "step_events"
+    assert PROMPT_VERSIONS["v6-step-tokens"].output_format == "step_tokens"
 
 
 def test_openai_uses_base_prompt_without_qwen_timing_suffix() -> None:
@@ -107,21 +144,32 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
     tmp_path: Path,
 ) -> None:
     client = MagicMock()
-    client.post.return_value = httpx2.Response(
-        200,
-        json={
-            "status": "completed",
-            "output": [
-                {
-                    "type": "message",
-                    "content": [{"type": "output_text", "text": "A4, 0, 1"}],
-                }
-            ],
-        },
-    )
     waveform = np.full(200, 0.25, np.float32)
     keys = set()
-    for version in PROMPT_VERSIONS:
+    responses = {
+        "note_table": "A4, 0, 1",
+        "midi_events": "midi onset offset\n69 0 1",
+        "step_events": "midi onset_step offset_step\n69 0 1",
+        "step_tokens": " ".join(["69"] + ["129"] * 63),
+    }
+    for version, definition in PROMPT_VERSIONS.items():
+        client.post.return_value = httpx2.Response(
+            200,
+            json={
+                "status": "completed",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {
+                                "type": "output_text",
+                                "text": responses[definition.output_format],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
         transcriber = LLMTranscriber(
             LLMConfig(
                 model="offline-model",
@@ -140,9 +188,9 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
         assert transcriber.last_record.prompt == transcription_prompt(
             120, 4, version=version, provider="openai"
         )
-    assert len(keys) == 4
-    assert len(list(tmp_path.glob("*.txt"))) == 4
-    assert client.post.call_count == 4
+    assert len(keys) == len(PROMPT_VERSIONS)
+    assert len(list(tmp_path.glob("*.txt"))) == len(PROMPT_VERSIONS)
+    assert client.post.call_count == len(PROMPT_VERSIONS)
     requests = [call.kwargs["json"] for call in client.post.call_args_list]
     assert (
         len(
@@ -151,7 +199,7 @@ def test_versions_isolate_cached_responses_and_fix_generation_settings(
                 for request in requests
             }
         )
-        == 4
+        == len(PROMPT_VERSIONS)
     )
     assert all(request["model"] == "offline-model" for request in requests)
     assert all("temperature" not in request for request in requests)

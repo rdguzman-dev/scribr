@@ -61,10 +61,11 @@ OpenAI result is never reused for Qwen.
 duration and seconds-to-beats examples. There is no provider-specific prompt
 suffix in the transcriber. `v0` preserves the previous Qwen prompt byte for
 byte; OpenAI uses the base text without Qwen's timing suffix. All versions
-request quarter-note beats and supply no evaluated reference pitches or event
+request the canonical quarter-note beat timing (or native step/token grids that
+convert directly to it) and supply no evaluated reference pitches or event
 times. Qwen explicitly requests temperature `0`; the older Qwen pilot omitted
 temperature and is not a controlled baseline for the new experiments. OpenAI
-omits sampling temperature and records its fixed reasoning setting instead.
+omits sampling temperature and records its configured reasoning effort instead.
 
 `--trim-leading-silence` is optional and off by default. It crops leading
 samples below a small amplitude floor, records their duration, and adds it back to
@@ -97,16 +98,18 @@ documents inline WAV data and Bearer authentication with `OPENAI_API_KEY`.
 The existing `httpx2` dependency sends a non-streaming `POST /v1/responses`
 request. The payload contains `input_text` and an `input_audio` data URL with
 base64-encoded WAV bytes, so no Files API upload or temporary file is used.
-Generation is fixed to reasoning effort `medium`, `store: false`, and no
-sampling temperature. `max_output_tokens` covers both reasoning and visible
-output; it defaults to `8192` and can be bounded explicitly with
-`--max-output-tokens`. OpenAI recommends starting with at least 25,000 tokens
-for reasoning models, but the command below retains `8192` to match the
-selected Qwen validation comparison; changing it is a generation-settings
-change. The shared timeout, retry, and minimum-interval controls apply. The
-shared 10 MiB decoded-WAV guard stays below OpenAI's 50 MiB inline data-URL
-limit. Provider-reported `usage.input_tokens` is saved as prompt usage; it is
-never estimated.
+OpenAI requests use `store: false` and no sampling temperature. Reasoning
+effort defaults to `medium` and is configurable with `--reasoning-effort`
+(`minimal`, `low`, `medium`, `high`) or `LLMConfig(reasoning_effort=...)`.
+`max_output_tokens` covers both reasoning and visible output; it defaults to
+`8192` and can be bounded explicitly with `--max-output-tokens`. OpenAI
+recommends starting with at least 25,000 tokens for reasoning models, but the
+command below retains `8192` to match the selected Qwen validation comparison;
+changing either reasoning effort or output budget is a generation-settings
+change and is recorded in run setup and cache keys. The shared timeout, retry,
+and minimum-interval controls apply. The shared 10 MiB decoded-WAV guard stays
+below OpenAI's 50 MiB inline data-URL limit. Provider-reported
+`usage.input_tokens` is saved as prompt usage; it is never estimated.
 
 For a four-example validation pilot with at most four API requests:
 
@@ -209,8 +212,9 @@ By default, successful raw tables are cached under
 `--no-cache` disables reuse and writing. For a custom location outside the
 ignored artifacts tree, use the ignored `.scribr-llm-cache/` directory.
 Cache keys cover provider, encoded audio, tempo/duration prompt, model, prompt
-version, and generation settings. OpenAI keys also cover its fixed reasoning
-effort and `store: false`; they do not invent a temperature setting.
+version, generation settings, reasoning effort, input representation, and
+derived-input hashes. OpenAI keys also cover `store: false`; they do not invent
+a temperature setting.
 Quantization is local, so both timing modes reuse
 the same raw table without another request. Invalid cache entries are ignored.
 Valid cache hits work without an API key, but still require the same model ID.
@@ -295,6 +299,9 @@ total time, and time per example.
 - `v1-control`: reword only the table request, preserving its meaning.
 - `v2-attacks`: emphasize separate audible attacks, including repeated pitches.
 - `v3-timing`: add a per-timestamp seconds-to-beats check.
+- `v4-midi-events`: simplified continuous-time MIDI note rows (`midi onset offset`).
+- `v5-step-events`: quantization-aware integer step rows (`midi onset_step offset_step`).
+- `v6-step-tokens`: fixed-length 64-token dataset pitch sequence.
 
 Each variant changes one instruction relative to `v0`, rather than building
 on the previous variant. Change/hypothesis comments sit above the registry
@@ -306,8 +313,9 @@ integer-version caches are not treated as responses for the new version IDs.
 
 Keep the model, provider generation settings, quantization, preprocessing,
 retry budget, and selected WAVs fixed. This means temperature `0` for Qwen,
-and fixed `medium` reasoning with no temperature for OpenAI. Use
-validation data for all prompt decisions. The control measures observed
+and no sampling temperature for OpenAI; for prompt-only comparisons keep the
+same reasoning effort and input representation. Use validation data for all
+prompt decisions. The control measures observed
 wording sensitivity, not a statistical confidence interval;
 even temperature `0` does not guarantee a provider returns identical answers.
 Do not select versions using test scores or supply evaluated reference notes.
@@ -369,6 +377,90 @@ the existing four-example manifest must not be overwritten or silently
 substituted. For the final test comparison, explicitly pass `--config
 experiments/llm/config.json` and a separate `--artifacts-dir` for test inputs.
 
+## Controlled GPT-6.3 Astra experiment
+
+The staged, cost-capped design for investigating GPT-6.3 Astra is documented
+in [`ASTRA_PROTOCOL.md`](ASTRA_PROTOCOL.md). It covers prompt-format
+ablations, reasoning-effort/output-budget separation, derived input
+representations, timbre sensitivity, offline error analysis, and separate
+ChatGPT/tool-assisted baselines. Validation examples are used for all
+selection; the test split is reserved for frozen configurations only.
+
+### Derived input representations
+
+`--input-representation` (or `LLMConfig(input_representation=...)`) selects:
+
+- `audio`: native inline WAV audio (default).
+- `cqt`: deterministic MIDI-aligned CQT spectrogram PNG sent as `input_image`.
+- `audio_cqt`: both inline audio and the CQT image.
+
+The CQT uses a fixed pitch grid of MIDI A0-C8 (88 semitones) and a fixed
+sixteenth-note time grid derived from the clip tempo, never reference notes.
+Generation is deterministic, and each run records the input representation,
+source audio hash, and derived CQT PNG hash per example in
+`setup.derived_input_hashes`. Cache keys include reasoning effort, output
+budget, input representation, and derived-input hashes. Non-audio
+representations require the OpenAI provider.
+
+### Offline error analysis
+
+`experiments/llm/error_analysis.py` reads an existing run's `responses.json`,
+predictions, and verified references without making API requests:
+
+```bash
+uv run python -m experiments.llm.error_analysis \
+  --run experiments/llm/artifacts/astra-stage1/runs/v0/<run-name> \
+  --output-dir experiments/llm/artifacts/astra-stage1/error-analysis/<run-name>
+```
+
+Output includes aggregate and per-example signed semitone error, octave error,
+harmonic confusion, onset drift by reference-note position (including
+quartiles and slope), timing-independent pitch accuracy, onset-matched
+accuracy, and invalid/failure counts. The report marks its measurements as
+descriptive evidence rather than confirmed causal findings.
+
+### Timbre sensitivity
+
+```bash
+uv run python -m experiments.llm.timbre \
+  --manifest experiments/llm/artifacts/astra-stage1/manifest.json \
+  --output-dir experiments/llm/artifacts/astra-timbre
+```
+
+This re-renders each reference melody with piano, acoustic guitar, electric
+guitar, violin, and a deterministic pure-sine control. The new manifest
+records every WAV/reference hash and uses the timbre label as the metric group,
+so one frozen-config run reports per-timbre scores.
+
+### Arm comparison
+
+`compare.py` remains strict by default for prompt-only comparisons. Pass
+`--arm` (or call `compare_arm_runs`) to compare runs that intentionally differ
+in prompt format/version, reasoning effort, output budget, input
+representation, or timbre. The same model, provider, selected IDs, dataset,
+references, and scoring are still required, and all setup differences are
+reported explicitly.
+
+### ChatGPT and tool-assisted baseline protocol
+
+External runs are recorded as transcript JSON files with schema version 1:
+protocol (`chatgpt` or `tool_assisted`), model/environment, parameters, exact
+prompt version, and per example the exact prompt, shown input name/SHA-256
+pairs, model environment, conversation state, tool use list, and raw response.
+Score a transcript offline with the same versioned parser and metrics:
+
+```bash
+uv run python -m experiments.llm.external \
+  --transcript path/to/transcript.json \
+  --manifest path/to/manifest.json \
+  --output-dir experiments/llm/artifacts/astra-chatgpt/runs/v0/external-01
+```
+
+The scorer copies the raw transcript into the run directory, validates
+provenance, writes standard `responses.json`, predictions, and reports, and
+makes no harness API requests. Tool-assisted transcription is a separate
+baseline and is never mixed with direct API arms.
+
 ## Human evaluation subset
 
 The finalized human evaluation subset has 20 examples, five per instrument. Use
@@ -408,7 +500,10 @@ source run.
 ```bash
 uv run pytest tests/test_llm_transcriber.py tests/test_qwen_transcriber.py \
   tests/test_openai_transcriber.py tests/test_llm_experiment.py \
-  tests/test_wav_writer.py
+  tests/test_llm_prompts.py tests/test_llm_formats.py \
+  tests/test_llm_representations.py tests/test_llm_compare.py \
+  tests/test_llm_error_analysis.py tests/test_llm_external.py \
+  tests/test_llm_timbre.py tests/test_wav_writer.py
 uv run pytest
 ```
 

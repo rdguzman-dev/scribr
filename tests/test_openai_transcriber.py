@@ -230,3 +230,68 @@ def test_provider_and_model_separate_cache_entries(tmp_path: Path) -> None:
 def test_openai_model_id_requires_openai_provider() -> None:
     with pytest.raises(ValueError, match="OpenAI model IDs"):
         LLMConfig(model=_MODEL, provider="qwen")
+
+
+def test_reasoning_effort_and_spectrogram_input_are_configurable() -> None:
+    received: list[httpx2.Request] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        received.append(request)
+        return _answer()
+
+    with httpx2.Client(
+        base_url=_BASE, transport=httpx2.MockTransport(respond)
+    ) as client:
+        transcriber = LLMTranscriber(
+            _config(reasoning_effort="high", input_representation="cqt"),
+            client=client,
+        )
+        assert len(transcriber.transcribe(_AUDIO, 100, 120)) == 1
+        provenance = transcriber.last_record.input_provenance
+        assert provenance["input_representation"] == "cqt"
+        assert len(provenance["cqt_sha256"]) == 64
+
+    body = json.loads(received[0].content)
+    assert body["reasoning"] == {"effort": "high"}
+    types = [item["type"] for item in body["input"][0]["content"]]
+    assert types == ["input_text", "input_image"]
+    assert body["input"][0]["content"][1]["image_url"].startswith(
+        "data:image/png;base64,"
+    )
+
+
+def test_combined_audio_and_spectrogram_sends_both_inputs() -> None:
+    received: list[httpx2.Request] = []
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        received.append(request)
+        return _answer()
+
+    with httpx2.Client(
+        base_url=_BASE, transport=httpx2.MockTransport(respond)
+    ) as client:
+        transcriber = LLMTranscriber(
+            _config(input_representation="audio_cqt"), client=client
+        )
+        transcriber.transcribe(_AUDIO, 100, 120)
+        assert transcriber.last_record.input_provenance["cqt_sha256"]
+    body = json.loads(received[0].content)
+    types = [item["type"] for item in body["input"][0]["content"]]
+    assert types == ["input_text", "input_audio", "input_image"]
+
+
+def test_reasoning_effort_and_representation_separate_cache_keys(
+    tmp_path: Path,
+) -> None:
+    keys = {
+        LLMTranscriber(
+            _config(
+                reasoning_effort=effort,
+                input_representation=representation,
+            ),
+            cache_dir=tmp_path,
+        ).cache.path(b"audio", "prompt")
+        for effort in ("medium", "high")
+        for representation in ("audio", "cqt")
+    }
+    assert len(keys) == 4

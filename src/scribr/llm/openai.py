@@ -7,6 +7,7 @@ import httpx2
 from .record import RequestRecord
 
 OPENAI_REASONING_EFFORT = "medium"
+OPENAI_REASONING_EFFORTS = ("minimal", "low", "medium", "high")
 
 
 class OpenAIAPIError(RuntimeError):
@@ -21,44 +22,63 @@ def generate_note_table(
     client: httpx2.Client,
     model: str,
     prompt: str,
-    wav: bytes,
+    wav: bytes | None,
     *,
     max_output_tokens: int,
+    reasoning_effort: str = OPENAI_REASONING_EFFORT,
+    image_png: bytes | None = None,
     record: RequestRecord | None = None,
 ) -> str:
-    """Send inline WAV audio to the Responses API and return completed text.
+    """Send inline audio and/or a spectrogram image to the Responses API.
 
     Args:
         client: Authenticated HTTP client with the OpenAI v1 base URL.
         model: OpenAI audio-input model ID.
         prompt: Note-table instructions, without reference notes.
-        wav: Complete mono PCM16 WAV file as bytes.
+        wav: Complete mono PCM16 WAV file as bytes, or `None` for a
+            spectrogram-only input.
         max_output_tokens: Combined reasoning and visible output budget.
+        reasoning_effort: Provider reasoning effort setting.
+        image_png: Optional deterministic CQT spectrogram PNG bytes.
         record: Optional attempt diagnostics, populated even on failure.
 
     Returns:
-        Completed response text for the shared note-table parser.
+        Completed response text for the versioned note parser.
 
     Raises:
         OpenAIAPIError: If the provider rejects or fails the request.
         ValueError: If the response is malformed, incomplete, or empty.
     """
+    if wav is None and image_png is None:
+        raise ValueError("OpenAI request needs audio or image input")
+    if reasoning_effort not in OPENAI_REASONING_EFFORTS:
+        raise ValueError(
+            "reasoning_effort must be one of "
+            + ", ".join(OPENAI_REASONING_EFFORTS)
+        )
+
+    content: list[dict[str, str]] = [{"type": "input_text", "text": prompt}]
+    if wav is not None:
+        content.append(
+            {
+                "type": "input_audio",
+                "audio_url": "data:audio/wav;base64,"
+                + base64.b64encode(wav).decode("ascii"),
+            }
+        )
+    if image_png is not None:
+        content.append(
+            {
+                "type": "input_image",
+                "image_url": "data:image/png;base64,"
+                + base64.b64encode(image_png).decode("ascii"),
+            }
+        )
+
     body = {
         "model": model,
-        "input": [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "input_text", "text": prompt},
-                    {
-                        "type": "input_audio",
-                        "audio_url": "data:audio/wav;base64,"
-                        + base64.b64encode(wav).decode("ascii"),
-                    },
-                ],
-            }
-        ],
-        "reasoning": {"effort": OPENAI_REASONING_EFFORT},
+        "input": [{"role": "user", "content": content}],
+        "reasoning": {"effort": reasoning_effort},
         "max_output_tokens": max_output_tokens,
         "store": False,
     }
@@ -81,10 +101,10 @@ def generate_note_table(
             raise ValueError("invalid OpenAI output item")
         if item.get("type") != "message":
             continue
-        content = item.get("content")
-        if not isinstance(content, list):
+        item_content = item.get("content")
+        if not isinstance(item_content, list):
             raise ValueError("invalid OpenAI message content")
-        for part in content:
+        for part in item_content:
             if not isinstance(part, dict):
                 raise ValueError("invalid OpenAI content part")
             if part.get("type") == "output_text":

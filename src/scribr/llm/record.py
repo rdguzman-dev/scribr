@@ -61,6 +61,7 @@ class TranscriptionRecord:
     token_usage_reason: str | None = "No provider usage was received."
     cached_api_elapsed_seconds: float | None = None
     attempts: list[RequestRecord] = field(default_factory=list)
+    input_provenance: dict[str, object] = field(default_factory=dict)
 
     def collect_attempts(self) -> None:
         """Aggregate usage only when every attempt reported its count."""

@@ -277,6 +277,8 @@ def test_env_config_and_owned_client_close(
         {"min_interval_seconds": -1},
         {"retry_delay_seconds": -1},
         {"quantize": "false"},
+        {"reasoning_effort": "extreme"},
+        {"input_representation": "mel"},
     ],
 )
 def test_invalid_configuration(kwargs: dict[str, object]) -> None:
@@ -604,3 +606,29 @@ def test_silence_has_valid_record_without_fabricated_usage() -> None:
     assert record.raw_response is None
     assert record.prompt_tokens is None and record.token_usage_reason
     assert record.attempts == []
+
+
+def test_non_audio_representation_requires_openai() -> None:
+    with pytest.raises(ValueError, match="non-audio input"):
+        LLMConfig(
+            model="qwen3.8-omni-flash",
+            provider="qwen",
+            input_representation="cqt",
+        )
+
+
+def test_cqt_and_combined_inputs_are_cache_isolated(tmp_path: Path) -> None:
+    for representation in ("audio", "cqt", "audio_cqt"):
+        transcriber = LLMTranscriber(
+            _config(input_representation=representation),
+            client=_client(),
+            cache_dir=tmp_path,
+        )
+        transcriber.transcribe(_AUDIO, 100, 120)
+        provenance = transcriber.last_record.input_provenance
+        assert provenance["input_representation"] == representation
+        if representation != "audio":
+            assert len(provenance["cqt_sha256"]) == 64
+        else:
+            assert "cqt_sha256" not in provenance
+    assert len(list(tmp_path.glob("*.txt"))) == 3
