@@ -59,7 +59,7 @@ def load_recordings(
             reference=load_reference(artifacts_dir, example),
             audio=audio,
             sample_rate=sample_rate,
-            group=example.instrument.value,
+            group=example.group or example.instrument.value,
         )
 
 

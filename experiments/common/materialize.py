@@ -48,6 +48,8 @@ class ManifestExample:
         wav_sha256: SHA-256 hex digest of the WAV file.
         reference_sha256: SHA-256 hex digest of the reference file.
         num_notes: Number of notes in the reference melody.
+        group: Optional metric group label overriding the instrument name,
+            such as `sine` for a control renderer.
     """
 
     id: str
@@ -59,6 +61,7 @@ class ManifestExample:
     wav_sha256: str
     reference_sha256: str
     num_notes: int
+    group: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ManifestExample:
@@ -73,11 +76,12 @@ class ManifestExample:
             wav_sha256=data["wav_sha256"],
             reference_sha256=data["reference_sha256"],
             num_notes=data["num_notes"],
+            group=data.get("group"),
         )
 
     def to_dict(self) -> dict[str, Any]:
         """Return the example record as a JSON-compatible mapping."""
-        return {
+        data = {
             "id": self.id,
             "index": self.index,
             "instrument": self.instrument.value,
@@ -88,6 +92,9 @@ class ManifestExample:
             "reference_sha256": self.reference_sha256,
             "num_notes": self.num_notes,
         }
+        if self.group is not None:
+            data["group"] = self.group
+        return data
 
 
 @dataclass(frozen=True, slots=True)

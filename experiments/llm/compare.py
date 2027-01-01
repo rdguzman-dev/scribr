@@ -204,7 +204,162 @@ def compare_runs(baseline_dir: Path, candidate_dir: Path) -> dict[str, Any]:
     baseline, baseline_records = _load_run(baseline_dir)
     candidate, candidate_records = _load_run(candidate_dir)
     _validate_pair(baseline, candidate, baseline_records, candidate_records)
+    return _build_comparison(
+        baseline_dir,
+        candidate_dir,
+        baseline,
+        baseline_records,
+        candidate,
+        candidate_records,
+    )
 
+
+_ARM_ALLOWED_PARAMETERS = frozenset(
+    {
+        "prompt_version",
+        "reasoning_effort",
+        "max_output_tokens",
+        "input_representation",
+    }
+)
+_ARM_ALLOWED_GENERATION_OPTIONS = frozenset(
+    {"reasoning_effort", "max_output_tokens"}
+)
+
+
+def compare_arm_runs(
+    baseline_dir: Path, candidate_dir: Path
+) -> dict[str, Any]:
+    """Compare runs that intentionally differ in one experimental factor.
+
+    Unlike `compare_runs`, this permits changes to prompt format/version,
+    reasoning effort, output budget, input representation, and timbre while
+    still requiring the same model, provider, selected IDs, dataset,
+    references, and scoring. Setup differences are reported explicitly.
+    """
+    baseline, baseline_records = _load_run(baseline_dir)
+    candidate, candidate_records = _load_run(candidate_dir)
+    differences = _validate_arm_pair(
+        baseline, candidate, baseline_records, candidate_records
+    )
+    data = _build_comparison(
+        baseline_dir,
+        candidate_dir,
+        baseline,
+        baseline_records,
+        candidate,
+        candidate_records,
+    )
+    data["setup_differences"] = differences
+    return data
+
+
+def _validate_arm_pair(
+    baseline: dict[str, Any],
+    candidate: dict[str, Any],
+    baseline_records: dict[str, Any],
+    candidate_records: dict[str, Any],
+) -> dict[str, Any]:
+    first, second = baseline_records["setup"], candidate_records["setup"]
+    for field in ("provider", "model", "selected_ids", "dataset"):
+        if first[field] != second[field]:
+            raise ValueError(f"comparison requires the same {field}")
+    for field in ("tempo", "metric_options"):
+        if baseline["metadata"][field] != candidate["metadata"][field]:
+            raise ValueError(f"comparison requires the same {field}")
+
+    parameters = [
+        dict(run["parameters"]) for run in (baseline, candidate)
+    ]
+    changed_parameters = _changed_keys(parameters[0], parameters[1])
+    forbidden = changed_parameters - _ARM_ALLOWED_PARAMETERS
+    if forbidden:
+        raise ValueError(
+            "unsupported arm parameter changes: "
+            + ", ".join(sorted(forbidden))
+        )
+
+    generation = [
+        first["generation_options"], second["generation_options"]
+    ]
+    changed_generation = _changed_keys(generation[0], generation[1])
+    forbidden_generation = (
+        changed_generation - _ARM_ALLOWED_GENERATION_OPTIONS
+    )
+    if forbidden_generation:
+        raise ValueError(
+            "unsupported arm generation option changes: "
+            + ", ".join(sorted(forbidden_generation))
+        )
+
+    manifests = [
+        Manifest.from_dict(run["source"]["manifest"])
+        for run in (baseline, candidate)
+    ]
+    selected = first["selected_ids"]
+    inputs = [
+        {
+            example.id: (example.wav_sha256, example.reference_sha256)
+            for example in manifest.examples
+        }
+        for manifest in manifests
+    ]
+    for key in selected:
+        left, right = inputs[0].get(key), inputs[1].get(key)
+        if left is None or right is None:
+            raise ValueError("source manifest is missing selected IDs")
+        if left[1] != right[1]:
+            raise ValueError(
+                "arm comparison requires identical reference hashes"
+            )
+    if set(baseline["overall"]) != set(candidate["overall"]):
+        raise ValueError("metric names differ between runs")
+
+    changed_wav_ids = [
+        key
+        for key in selected
+        if inputs[0][key][0] != inputs[1][key][0]
+    ]
+    return {
+        "prompt_version": {
+            "baseline": first["prompt_version"],
+            "candidate": second["prompt_version"],
+        },
+        "prompt_text_changed": [
+            entry["prompt"] for entry in baseline_records["examples"]
+        ]
+        != [entry["prompt"] for entry in candidate_records["examples"]],
+        "generation_options": {
+            key: {
+                "baseline": generation[0].get(key),
+                "candidate": generation[1].get(key),
+            }
+            for key in sorted(changed_generation)
+        },
+        "parameters": {
+            key: {
+                "baseline": parameters[0].get(key),
+                "candidate": parameters[1].get(key),
+            }
+            for key in sorted(changed_parameters)
+        },
+        "changed_wav_ids": changed_wav_ids,
+    }
+
+
+def _changed_keys(first: dict[str, Any], second: dict[str, Any]) -> set[str]:
+    keys = set(first) | set(second)
+    return {key for key in keys if first.get(key) != second.get(key)}
+
+
+def _build_comparison(
+    baseline_dir: Path,
+    candidate_dir: Path,
+    baseline: dict[str, Any],
+    baseline_records: dict[str, Any],
+    candidate: dict[str, Any],
+    candidate_records: dict[str, Any],
+) -> dict[str, Any]:
     references = _references(baseline, baseline_dir)
     # Validate both copies before reporting a difference, including moved
     # artifacts.
@@ -306,6 +461,37 @@ def render_comparison(comparison: dict[str, Any]) -> str:
                 "",
             ]
         )
+    if comparison.get("setup_differences"):
+        differences = comparison["setup_differences"]
+        difference_rows = [
+            (key, str(value["baseline"]), str(value["candidate"]))
+            for key, value in (
+                *differences["parameters"].items(),
+                *differences["generation_options"].items(),
+            )
+        ]
+        lines.extend(
+            [
+                "## Arm setup differences",
+                "",
+                (
+                    "Prompt version: "
+                    f"{differences['prompt_version']['baseline']} -> "
+                    f"{differences['prompt_version']['candidate']}"
+                ),
+                "",
+                markdown_table(
+                    ("Field", "Baseline", "Candidate"),
+                    difference_rows or [("none", "", "")],
+                ),
+                "",
+                (
+                    "Changed WAV input IDs: "
+                    f"{', '.join(differences['changed_wav_ids']) or 'none'}"
+                ),
+                "",
+            ]
+        )
     for name, matrix in comparison["pitch_confusion"].items():
         cells = matrix["cells"]
         columns = sorted(
@@ -355,9 +541,18 @@ def main() -> None:
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--output-dir", type=Path)
+    parser.add_argument(
+        "--arm",
+        action="store_true",
+        help="allow one experimental factor to differ between runs",
+    )
     args = parser.parse_args()
     try:
-        comparison = compare_runs(args.baseline, args.candidate)
+        comparison = (
+            compare_arm_runs(args.baseline, args.candidate)
+            if args.arm
+            else compare_runs(args.baseline, args.candidate)
+        )
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
 
