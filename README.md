@@ -105,8 +105,9 @@ each example, we start a fresh isolated conversation, upload the committed WAV
 file directly without resynthesis or file substitution, and send a prompt
 specifying the tempo, duration, and notation rules; the model returns a
 CSV-like table of pitch, onset, and offset in quarter-note beats. Tools were
-allowed and used by the model (specifically, code execution). This web-interface
-run is a separate external baseline rather than a direct API arm.
+allowed and used by the model (specifically, it wrote and executed Python
+code). This web-interface run is a separate external baseline rather than a
+direct API arm.
 
 ## Limitations
 
@@ -119,7 +120,7 @@ A few notable limitations of this project include:
 2. The human evaluation subset only included 20 melodies and one transcriber,
    limiting the generalizability of the comparison.
 3. The approaches were not optimized to the same degree. The algorithmic and CNN approaches underwent considerable parameter and architecture tuning, while the LLM approach was evaluated using zero-shot prompting with limited prompt exploration. The comparison therefore reflects our specific implementations and tuning budgets, not the inherent ceiling of each approach.
-4. The LLM web-interface baseline ran through the ChatGPT web interface, which did not expose generation settings such as temperature or reasoning effort, and tools were allowed but not used. It also used the committed WAVs directly rather than the direct API baseline's leading-silence trimming, so interface comparisons are not controlled. Its `8.875`-second average inference time is an approximate ChatGPT-interface-reported figure rather than measured API latency, and not all conversation timings were captured.
+4. The LLM web-interface baseline ran through the ChatGPT web interface, which did not expose generation settings such as temperature or reasoning effort, and tools were allowed and used (ChatGPT wrote and executed Python code). It also used the committed WAVs directly rather than the direct API baseline's leading-silence trimming, so interface comparisons are not controlled. Its `8.875`-second average inference time is an approximate ChatGPT-interface-reported figure rather than measured API latency, and not all conversation timings were captured.
 
 ## Future Work
 
