@@ -181,17 +181,35 @@ selected validation ID, record a transcript JSON with schema version 1 and:
   or exact prior-turn summary), `tool_use` list, and raw model response.
 - No reference notes or evaluated answers may be shown.
 
-Save the raw transcript and score it offline with the same parser and metrics:
+Prepare exact prompts, shown-input hashes, and response files for a manifest:
 
 ```bash
+uv run python -m experiments.llm.chatgpt prepare \
+  --manifest path/to/manifest.json \
+  --output-dir path/to/prepared \
+  --prompt-version v0 --model gpt-6.3-astra
+```
+
+Run each example in an isolated fresh conversation, upload only the listed
+committed WAV, paste the exact prompt from `prompt_packet.md`, and save the raw
+response in `responses/<id>.txt`. If any response uses a tool, edit
+`prepared.json` to set `protocol` to `tool_assisted` and record the exact
+environment, conversation state, and `tool_use` list. Then collect and score
+the transcript offline:
+
+```bash
+uv run python -m experiments.llm.chatgpt collect \
+  --prepared path/to/prepared/prepared.json \
+  --output path/to/transcript.json
 uv run python -m experiments.llm.external \
   --transcript path/to/transcript.json \
   --manifest path/to/manifest.json \
   --output-dir experiments/llm/artifacts/astra-chatgpt/runs/v0/external-01
 ```
 
-`external.py` copies the raw transcript, validates the provenance fields,
-parses answers with the versioned parser, and writes standard `responses.json`,
+`external.py` copies the raw transcript, validates the provenance fields and
+that each example's shown inputs include the manifest WAV SHA-256, parses
+answers with the versioned parser, and writes standard `responses.json`,
 predictions, and reports with zero harness API requests. Tool-assisted runs
 retain the recorded tool calls and are compared as a separate baseline.
 

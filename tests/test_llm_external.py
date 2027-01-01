@@ -9,7 +9,8 @@ import pytest
 
 from experiments.common.materialize import Manifest, ManifestExample
 from experiments.common.spec import DatasetSpec, ExperimentSpec, SynthesisSpec
-from experiments.llm import external
+from experiments.llm import chatgpt, external
+from scribr.llm.prompts import transcription_prompt
 from scribr.representation import Melody, Note, melody_to_text
 from scribr.synthesis import Instrument
 from scribr.wav import write_wav
@@ -70,7 +71,14 @@ def _transcript(tmp_path: Path, raw: str, protocol: str = "chatgpt") -> Path:
                     {
                         "id": "000-piano",
                         "prompt": "exact recorded prompt",
-                        "shown_inputs": [{"name": "audio.wav", "sha256": "b" * 64}],
+                        "shown_inputs": [
+                            {
+                                "name": "audio.wav",
+                                "sha256": hashlib.sha256(
+                                    (tmp_path / "inputs" / "audio.wav").read_bytes()
+                                ).hexdigest(),
+                            }
+                        ],
                         "model_environment": {
                             "model": "gpt-6.3-astra",
                             "mode": "web",
@@ -148,3 +156,56 @@ def test_external_transcript_validation_rejects_missing_provenance(
     transcript.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="protocol"):
         external.load_transcript(transcript)
+
+
+def test_external_transcript_rejects_wrong_shown_input_hash(
+    tmp_path: Path,
+) -> None:
+    manifest = _manifest(tmp_path)
+    transcript = _transcript(tmp_path, "A4, 0, 1")
+    data = json.loads(transcript.read_text())
+    data["examples"][0]["shown_inputs"][0]["sha256"] = "b" * 64
+    transcript.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="shown_inputs"):
+        external.score_external_transcript(
+            transcript, manifest, tmp_path / "inputs", tmp_path / "run"
+        )
+
+
+def test_chatgpt_packet_prepares_prompts_and_collects_transcript(
+    tmp_path: Path,
+) -> None:
+    manifest = _manifest(tmp_path)
+    packet_dir = tmp_path / "packet"
+    prepared_path = chatgpt.prepare_chatgpt_run(
+        manifest, tmp_path / "inputs", packet_dir
+    )
+    prepared = json.loads(prepared_path.read_text())
+    assert prepared["protocol"] == "chatgpt"
+    assert prepared["prompt_version"] == "v0"
+    assert (packet_dir / "prompt_packet.md").is_file()
+    example = prepared["examples"][0]
+    wav_path = tmp_path / "inputs" / "audio.wav"
+    wav_sha256 = hashlib.sha256(wav_path.read_bytes()).hexdigest()
+    assert example["id"] == "000-piano"
+    assert example["shown_inputs"] == [{"name": "audio.wav", "sha256": wav_sha256}]
+    tempo = manifest.config.synthesis.tempo
+    duration_beats = 200 / 100 * tempo / 60
+    assert example["prompt"] == transcription_prompt(
+        tempo, duration_beats, version="v0", provider="openai"
+    )
+    response_path = packet_dir / "responses" / "000-piano.txt"
+    assert response_path.is_file()
+    with pytest.raises(ValueError, match="empty response files"):
+        chatgpt.collect_transcript(prepared_path, tmp_path / "transcript.json")
+    response_path.write_text("A4, 0, 1\n", encoding="utf-8")
+    transcript_path = chatgpt.collect_transcript(
+        prepared_path, tmp_path / "transcript.json"
+    )
+    transcript = external.load_transcript(transcript_path)
+    assert transcript["examples"][0]["raw_response"] == "A4, 0, 1\n"
+    json_path, _ = external.score_external_transcript(
+        transcript_path, manifest, tmp_path / "inputs", tmp_path / "run"
+    )
+    report = json.loads(json_path.read_text())
+    assert report["overall"]["F-measure_no_offset"] == 1

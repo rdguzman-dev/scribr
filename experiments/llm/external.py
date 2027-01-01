@@ -124,6 +124,14 @@ def score_external_transcript(
         recording.example_id: recording
         for recording in load_recordings(manifest, manifest_dir)
     }
+    manifest_examples = {example.id: example for example in manifest.examples}
+    for entry in transcript["examples"]:
+        expected_sha256 = manifest_examples[entry["id"]].wav_sha256
+        shown_hashes = {item["sha256"] for item in entry["shown_inputs"]}
+        if expected_sha256 not in shown_hashes:
+            raise ValueError(
+                f"shown_inputs for {entry['id']} must include the manifest WAV SHA-256"
+            )
     parameters = dict(transcript["parameters"])
     prompt_version = transcript["prompt_version"]
     input_representation = transcript.get(
