@@ -482,9 +482,9 @@ The scorer copies the raw transcript into the run directory, validates
 provenance including each manifest WAV SHA-256 in the shown inputs, writes
 standard `responses.json`, predictions, and reports, and makes no harness API
 requests. Tool-assisted transcription is a separate baseline and is never
-mixed with direct API arms. The completed GPT-6.3 Astra human-subset run and
-its concrete procedure are recorded in
-[`results/astra_chatgpt`](results/astra_chatgpt/README.md).
+mixed with direct API arms. The completed GPT-6.3 Astra human-subset ChatGPT
+baselines (`v0` and `v5-step-events`) and their concrete procedures are
+recorded in [`results/astra_chatgpt`](results/astra_chatgpt/README.md).
 
 ## Human evaluation subset
 

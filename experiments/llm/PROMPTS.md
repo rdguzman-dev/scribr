@@ -135,7 +135,7 @@ artifacts, not inferred from this code change:
 | Effort/budget factorial | `high` effort and a larger output budget reduce truncation and pitch errors independently. | Hypothesis; Stage 1b pending. |
 | CQT / audio+CQT | A fixed MIDI-aligned spectrogram improves pitch accuracy and timing drift. | Hypothesis; Stage 1c pending. |
 | Timbre sensitivity | Errors differ across piano, guitars, violin, and pure sine. | Hypothesis; Stage 2b pending. |
-| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Descriptively supported on the human evaluation subset: ChatGPT-interface audio primary/offset-aware F1 `0.7607`/`0.7438` (20/20 valid, 0 tools) vs. direct API human-subset audio `0.2175`/`0.2005`; not controlled because preprocessing and interface settings differ. Kept as a separate baseline. |
+| ChatGPT / tool-assisted | External and tool-assisted inference differ from direct API runs. | Descriptively supported on the human evaluation subset: ChatGPT-interface `v0` audio primary/offset-aware F1 `0.7607`/`0.7438` and `v5-step-events` `0.7906`/`0.7411` (both 20/20 valid, 0 tools) vs. direct API human-subset audio `0.2175`/`0.2005`; `v5-step-events` raised primary F1 by `+0.0298` over `v0` but slightly lowered offset-aware F1 (`-0.0027`); not controlled because preprocessing and interface settings differ. Kept as separate baselines. |
 
 ### Dropped configurations
 
@@ -256,3 +256,134 @@ conversation state, empty tool-use lists, and raw responses. As with any
 external transcript, provider-reported token usage and API timing are
 unavailable. The run is kept as a separate external baseline and was not used
 to select prompts or generation settings.
+
+
+## ChatGPT interface `v5-step-events` baseline on the human evaluation subset (issue #192)
+
+On January 1, 2027, GPT-6.3 Astra ran the retained `v5-step-events` prompt
+through the official ChatGPT web interface on the same finalized 20-example
+human evaluation subset (`experiments/human_baseline/artifacts/manifest.json`,
+manifest SHA-256
+`0bd81723f091d4975506bce4cd5f285bb34e3dbe29c4cab2fde7a1a8806357c0`). The
+run repeated the #190 external-baseline procedure: audio input, a fresh
+isolated conversation per example, and the committed manifest WAVs uploaded
+directly without resynthesis, file substitution, or leading-silence trimming.
+No reference notes were shown. The recorded environment was `{"product":
+"ChatGPT", "interface": "web", "model": "gpt-6.3-astra", "tools_allowed":
+true}`; all 20 examples recorded `conversation_state` as `fresh conversation`
+and an empty `tool_use` list, so the protocol is `chatgpt` rather than
+`tool_assisted`. The run used 20 conversations (one user turn and one
+assistant response each) and no harness API requests. Prompt parameters were
+the `v5-step-events` integer 16th-note step-event format, audio input,
+0.25-beat quantization, and time origin `0.0`; the web interface exposed no
+generation settings, so `generation_options` remains empty.
+
+The 20 responses were collected into a separate external transcript (SHA-256
+`0277d65946f87541b69ca1f4229684bed01979742f61610bdbceb1140b327e04`) and
+scored offline with `experiments/llm/external.py`. All 20 examples produced
+valid note tables: 0 invalid outputs and 0 failures. The transcript and scored
+run are preserved under
+`experiments/llm/results/astra_chatgpt/runs/v5-step-events/external-01/`, and
+the concrete run procedure is in
+`experiments/llm/results/astra_chatgpt/README.md`.
+
+Primary F1 is `F-measure_no_offset`; offset-aware F1 is `F-measure`. Paired
+deltas are `v5-step-events` minus the `v0` ChatGPT baseline on the same 20
+examples:
+
+| Metric | `v0` ChatGPT | `v5-step-events` ChatGPT | Delta |
+| --- | ---: | ---: | ---: |
+| `F-measure_no_offset` | 0.7607 | 0.7906 | +0.0298 |
+| `Precision_no_offset` | 0.7635 | 0.8322 | +0.0686 |
+| `Recall_no_offset` | 0.7581 | 0.7716 | +0.0135 |
+| `F-measure` | 0.7438 | 0.7411 | -0.0027 |
+| `Onset_F-measure` | 0.9962 | 0.9521 | -0.0440 |
+| `Offset_F-measure` | 0.9851 | 0.9491 | -0.0360 |
+
+Per-instrument primary and offset-aware F1:
+
+| Instrument | N | `v0` primary F1 | `v5` primary F1 | Primary delta | `v0` offset-aware F1 | `v5` offset-aware F1 | Offset-aware delta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| piano | 5 | 0.9500 | 0.8878 | -0.0621 | 0.8992 | 0.8140 | -0.0851 |
+| acoustic guitar | 5 | 0.9333 | 0.9166 | -0.0167 | 0.9333 | 0.8890 | -0.0444 |
+| electric guitar | 5 | 0.4167 | 0.5778 | +0.1611 | 0.4167 | 0.5111 | +0.0944 |
+| violin | 5 | 0.7430 | 0.7801 | +0.0371 | 0.7261 | 0.7502 | +0.0241 |
+| All | 20 | 0.7607 | 0.7906 | +0.0298 | 0.7438 | 0.7411 | -0.0027 |
+
+Per-example primary and offset-aware F1:
+
+| Example | Instrument | `v0` primary F1 | `v5` primary F1 | Primary delta | `v0` offset-aware F1 | `v5` offset-aware F1 | Offset-aware delta |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `819-electric_guitar` | electric_guitar | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `8024-piano` | piano | 0.8750 | 1.0000 | +0.1250 | 0.8750 | 1.0000 | +0.1250 |
+| `3358-violin` | violin | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `13825-violin` | violin | 0.7475 | 0.8723 | +0.1249 | 0.7273 | 0.7872 | +0.0600 |
+| `1041-piano` | piano | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `976-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `3070-electric_guitar` | electric_guitar | 0.2500 | 0.2500 | +0.0000 | 0.2500 | 0.2500 | +0.0000 |
+| `7164-violin` | violin | 0.0000 | 0.1250 | +0.1250 | 0.0000 | 0.1250 | +0.1250 |
+| `7623-piano` | piano | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 0.8750 | -0.1250 |
+| `16559-acoustic_guitar` | acoustic_guitar | 1.0000 | 0.9744 | -0.0256 | 1.0000 | 0.9231 | -0.0769 |
+| `869-violin` | violin | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `6515-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `21295-electric_guitar` | electric_guitar | 0.0000 | 0.0000 | +0.0000 | 0.0000 | 0.0000 | +0.0000 |
+| `17856-violin` | violin | 0.9677 | 0.9032 | -0.0645 | 0.9032 | 0.8387 | -0.0645 |
+| `13746-piano` | piano | 0.8906 | 0.4390 | -0.4516 | 0.8906 | 0.1951 | -0.6955 |
+| `9115-piano` | piano | 0.9841 | 1.0000 | +0.0159 | 0.7302 | 1.0000 | +0.2698 |
+| `212-acoustic_guitar` | acoustic_guitar | 1.0000 | 1.0000 | +0.0000 | 1.0000 | 1.0000 | +0.0000 |
+| `5094-electric_guitar` | electric_guitar | 0.0000 | 1.0000 | +1.0000 | 0.0000 | 1.0000 | +1.0000 |
+| `3349-acoustic_guitar` | acoustic_guitar | 0.6667 | 0.6087 | -0.0580 | 0.6667 | 0.5217 | -0.1449 |
+| `3039-electric_guitar` | electric_guitar | 0.8333 | 0.6389 | -0.1944 | 0.8333 | 0.3056 | -0.5278 |
+
+Primary F1 improved on 5 examples, regressed on 5, and was unchanged on 10.
+The largest gain was `5094-electric_guitar` (`0.0000` to `1.0000`); the
+largest regression was `13746-piano` (`0.8906` to `0.4390`), where the model
+returned 18 notes for 64 references. Per-instrument gains were concentrated in
+electric guitar (`+0.1611` primary F1) and violin (`+0.0371`), while piano
+(`-0.0621`) and acoustic guitar (`-0.0167`) declined. Offset-aware F1 was
+essentially unchanged overall (`-0.0027`) while `Onset_F-measure` fell from
+`0.9962` to `0.9521`, indicating more missed or extra notes rather than only
+pitch-class changes.
+
+Offline error analysis was generated for the run as descriptive evidence.
+Compared with `v0`, `v5-step-events` had higher aligned pitch accuracy
+(`0.8591` vs. `0.8043`), lower mean absolute semitone error (`2.0984` vs.
+`3.3659`), and a lower octave error rate (`0.1141`, 51 notes, vs. `0.1233`,
+63 notes), but lower timing-independent pitch accuracy (`0.7427` vs. `0.7950`)
+and slightly larger mean absolute onset deviation (`0.0928` vs. `0.0837`
+beats), with 0/20 invalid examples in both runs. All `v5-step-events` onsets
+and offsets were on the quarter-beat output grid by construction. The main
+regressions were `13746-piano` (missing notes; 18/64 predicted) and
+`3039-electric_guitar` (30/42 predicted), while `5094-electric_guitar` moved
+from pitch-accuracy `0.0741` to `1.0000`.
+
+### Differences from the direct API audio and CQT baselines
+
+On the same human evaluation subset, the saved direct API audio `v0` baseline
+repeats (`artifacts/openai-human-rerun/runs/v0/gpt-6.3-astra-v0-human-trimmed`
+and its repeat) scored primary/offset-aware F1 `0.2175`/`0.2005` and
+`0.1740`/`0.1677`, with 0 invalid outputs. The `v5-step-events` ChatGPT run's
+`0.7906`/`0.7411` is `+0.5731`/`+0.5406` above the first direct API repeat and
+`+0.6166`/`+0.5734` above the second. Its per-instrument primary F1 is higher
+than the first direct API repeat for piano (`0.8878` vs. `0.5843`), acoustic
+guitar (`0.9166` vs. `0.2570`), electric guitar (`0.5778` vs. `0.0167`), and
+violin (`0.7801` vs. `0.0122`). This is not a controlled comparison: as in
+#190, the direct API baseline applied leading-silence trimming and used
+recorded API settings (`medium` reasoning, `25000` max-output tokens, three
+attempts, 180-second timeout, `store: false`), while the web interface's
+generation settings were not exposed.
+
+The direct API Stage 3 validation baselines on the separate 20-example
+`astra_validation_config.json` manifest (seed 42) had mean primary/offset-aware
+F1 `0.1303`/`0.1055` for audio and `0.5268`/`0.2982` for `cqt`. The
+`v5-step-events` ChatGPT baseline is numerically higher than both, but those
+baselines use different examples and the `cqt` arm sends a fixed spectrogram
+image rather than audio only; no direct API `cqt` run exists on the human
+subset, so these differences are descriptive rather than paired comparisons.
+
+No provenance fields were omitted: the transcript records the exact
+`v5-step-events` prompts, shown input names and WAV SHA-256 hashes, model
+environment, fresh-conversation state, empty tool-use lists, and raw responses.
+As with any external transcript, provider-reported token usage and API timing
+are unavailable. The run is kept as a separate external baseline and was not
+used to select prompts or generation settings.
