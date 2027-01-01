@@ -83,6 +83,15 @@ deviation `0.0837` beats. Most remaining errors came from `7164-violin`,
 `21295-electric_guitar`, and `5094-electric_guitar`, where onset detection was
 strong but pitches were wrong.
 
+### Timing
+
+The average ChatGPT-interface-reported inference time for the `v0` run was
+approximately `8.875` seconds per example. This is an approximate UI-reported
+timing rather than measured API latency; the committed external transcript
+does not store per-conversation timings, and not all conversation timings were
+captured, so the average cannot be independently verified from the saved run
+files.
+
 ## Run files
 
 Under `runs/v0/external-01/`:
