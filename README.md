@@ -41,7 +41,7 @@ The results for each approach are summarized in the following figure:
 
 ![Results Figure](./assets/results-figure.jpg)
 
-As we can see, the log-mel CNN performed the best, achieving near-perfect results and being the only computational approach to surpass the human baseline. The pYIN and RMS gate did quite well on `F-measure_no_offset`, falling within a few percentage points of the human baseline, but fell noticeably short on offset-aware `F-measure`. GPT-6.3 Astra, evaluated through the ChatGPT web interface on the human evaluation subset, remained last on `F-measure_no_offset` (`0.7607` vs. pYIN `0.8450`, human `0.9033`, and CNN `1.0000`), but beat the pYIN and RMS gate on offset-aware `F-measure` (`0.7438` vs. `0.6441`) while remaining below the human baseline and CNN.
+As we can see, the log-mel CNN performed the best, achieving near-perfect results and being the only computational approach to surpass the human baseline. The pYIN and RMS gate did quite well on `F-measure_no_offset`, falling within a few percentage points of the human baseline, but fell noticeably short on offset-aware `F-measure`. GPT-6.3 Astra, evaluated through the ChatGPT web interface on the human evaluation subset, remained last on `F-measure_no_offset` (0.7607 vs. pYIN 0.8450, human 0.9033, and CNN 1.0000), but beat the pYIN and RMS gate on offset-aware `F-measure` (0.7438 vs. 0.6441) while remaining below the human baseline and CNN.
 
 ### Inference Times
 
@@ -120,7 +120,7 @@ A few notable limitations of this project include:
 2. The human evaluation subset only included 20 melodies and one transcriber,
    limiting the generalizability of the comparison.
 3. The approaches were not optimized to the same degree. The algorithmic and CNN approaches underwent considerable parameter and architecture tuning, while the LLM approach was evaluated using zero-shot prompting with limited prompt exploration. The comparison therefore reflects our specific implementations and tuning budgets, not the inherent ceiling of each approach.
-4. The LLM web-interface baseline ran through the ChatGPT web interface, which did not expose generation settings such as temperature or reasoning effort, and tools were allowed and used (ChatGPT wrote and executed Python code). It also used the committed WAVs directly rather than the direct API baseline's leading-silence trimming, so interface comparisons are not controlled. Its `8.875`-second average inference time is an approximate ChatGPT-interface-reported figure rather than measured API latency, and not all conversation timings were captured.
+4. The LLM web-interface baseline ran through the ChatGPT web interface, which did not expose generation settings such as temperature or reasoning effort, and tools were allowed and used (ChatGPT wrote and executed Python code). It also used the committed WAVs directly rather than the direct API baseline's leading-silence trimming, so interface comparisons are not controlled. Its 8.875-second average inference time is an approximate ChatGPT-interface-reported figure rather than measured API latency, and not all conversation timings were captured.
 
 ## Future Work
 
